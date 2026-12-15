@@ -1,0 +1,129 @@
+# Builds the custom OpenBoard for Windows and publishes the installer as a GitHub release.
+# Runs on every push to master, or by hand from the Actions tab ("Run workflow").
+
+name: Windows build
+
+on:
+  push:
+    branches: [ master ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: windows-build
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: windows-2022
+    timeout-minutes: 120
+
+    steps:
+      - name: Check out OpenBoard
+        uses: actions/checkout@v4
+        with:
+          path: OpenBoard
+
+      - name: Check out the Windows libraries (OpenBoard-ThirdParty)
+        uses: actions/checkout@v4
+        with:
+          repository: OpenBoard-org/OpenBoard-ThirdParty
+          ref: 85a0ce6
+          path: OpenBoard-ThirdParty
+
+      - name: Apply the custom changes
+        working-directory: OpenBoard
+        run: python custom/apply_customizations.py
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: '6.8.3'
+          host: windows
+          target: desktop
+          arch: win64_msvc2022_64
+          modules: 'qtwebengine qtwebchannel qtpositioning qtmultimedia qt5compat qtactiveqt'
+          cache: true
+
+      - name: Set up the Visual Studio compiler
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Build QuaZip
+        shell: cmd
+        working-directory: OpenBoard-ThirdParty\quazip
+        run: |
+          qmake quazip.pro || exit /b 1
+          nmake release || exit /b 1
+
+      - name: Build OpenBoard
+        shell: cmd
+        working-directory: OpenBoard
+        run: |
+          lrelease OpenBoard.pro || exit /b 1
+          qmake OpenBoard.pro || exit /b 1
+          nmake release-install || exit /b 1
+          if not exist build\win32\release\product\OpenBoard.exe exit /b 1
+
+      - name: Add Qt and library files, remove unwanted content
+        shell: pwsh
+        working-directory: OpenBoard
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $product = "build\win32\release\product"
+          $tp = "..\OpenBoard-ThirdParty"
+
+          windeployqt --release --no-compiler-runtime "$product\OpenBoard.exe"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+          Copy-Item "$tp\poppler\bin\*.dll" $product
+          Copy-Item "$tp\openssl\openssl-3.0.15-win64\bin\libssl-3-x64.dll" $product
+          Copy-Item "$tp\openssl\openssl-3.0.15-win64\bin\libcrypto-3-x64.dll" $product
+          Copy-Item "$tp\zlib\1.2.11\bin\zlib.dll" $product
+
+          Copy-Item "resources\windows\xpdfrc" $product
+          New-Item -ItemType Directory -Force "$product\fonts" | Out-Null
+          Copy-Item "resources\fonts\*" "$product\fonts" -Recurse
+          Copy-Item "resources\customizations" $product -Recurse -Force
+          Copy-Item "resources\startupHints" $product -Recurse -Force
+          New-Item -ItemType Directory -Force "$product\i18n" | Out-Null
+          Copy-Item "$env:QT_ROOT_DIR\translations\qt_*.qm" "$product\i18n"
+
+          # Custom build: no web search, applications or interactivities in the library
+          foreach ($dir in 'applications', 'interactivities', 'search') {
+            if (Test-Path "$product\library\$dir") { Remove-Item "$product\library\$dir" -Recurse -Force }
+          }
+
+          $version = (Get-Content "build\win32\release\version" -Raw).Trim()
+          "APP_VERSION=$version-custom.${{ github.run_number }}" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Create the installer
+        shell: pwsh
+        working-directory: OpenBoard
+        run: |
+          $ErrorActionPreference = 'Stop'
+          choco install innosetup -y --no-progress
+          $env:PROJECT_ROOT = (Get-Location).Path
+          $env:THIRD_PARTY_ROOT = (Resolve-Path "..\OpenBoard-ThirdParty").Path
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\iscc.exe" "release_scripts\windows\OpenBoard-Custom.iss"
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+
+      - name: Keep the installer with this run
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenBoard-Custom-Setup
+          path: OpenBoard\install\*.exe
+
+      - name: Publish the installer as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: OpenBoard Custom ${{ env.APP_VERSION }}
+          body: |
+            Windows installer for the custom OpenBoard, built from commit ${{ github.sha }}.
+            Download OpenBoard-Custom-Setup-*.exe below and run it.
+          files: OpenBoard/install/*.exe
+          make_latest: true
