@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets"
+        id="https://github.com/mrwyattmhs/OpenBoard/widgets/timer"
+        version="1.0"
+        width="340"
+        height="210">
+    <name>Timer</name>
+    <description>Countdown timer with hours, minutes and seconds</description>
+    <content src="index.html"/>
+</widget>

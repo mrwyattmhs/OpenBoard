@@ -19,10 +19,12 @@ from features import (  # noqa: E402
     customize_tab,
     default_settings,
     library,
+    monitor_chooser,
     monitors,
     no_podcast,
     no_web_browser,
     pen_colors,
+    timer_button,
 )
 
 FEATURES = [
@@ -32,6 +34,8 @@ FEATURES = [
     monitors,
     pen_colors,
     customize_tab,
+    monitor_chooser,
+    timer_button,
     branding,
     default_settings,
 ]

@@ -1,8 +1,10 @@
-"""A smaller library: only the ruler, compass and protractor tools, no Interactivities or Web search.
+"""A smaller library: the CometBoard applications, and the ruler, compass and protractor tools.
 
-The applications, interactivities and web searches shipped with OpenBoard are not installed
-(see the Windows build). Documents which already contain other tools or widgets still open
-with them: only the library stops offering them.
+The Applications category shows the applications of CometBoard (resources/library/cometboard:
+Timer and Random Seats) instead of those shipped with OpenBoard, which are not installed
+(see the Windows build). There is no Interactivities or Web search category any more.
+Documents which already contain other tools or widgets still open with them: only the
+library stops offering them.
 """
 
 TITLE = "smaller library"
@@ -11,6 +13,10 @@ TOOLS_NOT_OFFERED = ["mask", "axes", "triangle", "magnifier", "cache"]
 
 
 def apply(tree):
+    tree.replace("resources/etc/OpenBoard.config",
+                 "ApplicationsDirectory=./library/applications\n",
+                 "ApplicationsDirectory=./library/cometboard\n")
+
     for tool in TOOLS_NOT_OFFERED:
         tree.replace("src/tools/UBToolsManager.cpp",
                      f"    mDescriptors << {tool};\n",

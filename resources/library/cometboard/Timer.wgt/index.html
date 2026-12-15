@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<!--
+  Timer of CometBoard: set hours, minutes and seconds, then Start, Pause and Reset.
+  The time and the running state are saved with the page (sankore preferences), so a timer
+  keeps counting while another page is shown.
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Timer</title>
+<style>
+  :root {
+    --text: #2b2b2b;
+    --panel: #f4f8f1;
+    --border: #9fbf92;
+    --start: #3f8f2f;
+    --pause: #c98a00;
+    --reset: #6b6b6b;
+    --done: #d93025;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: "Segoe UI", Arial, sans-serif; color: var(--text); }
+  body {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 10px 14px;
+    gap: 10px;
+    user-select: none;
+  }
+  body.done { animation: flash 0.8s steps(1) infinite; }
+  @keyframes flash { 50% { background: #ffd9d6; } }
+
+  .time { display: flex; align-items: center; justify-content: center; gap: 4px; }
+  .unit { display: flex; flex-direction: column; align-items: center; }
+  .unit button {
+    width: 64px; height: 22px; border: none; border-radius: 6px;
+    background: #dfe9da; color: var(--text); font-size: 13px; cursor: pointer;
+  }
+  .unit button:active { background: #c9dbc1; }
+  .digits {
+    width: 64px; text-align: center; font-size: 46px; font-weight: 600;
+    font-variant-numeric: tabular-nums; line-height: 1.1;
+  }
+  .colon { font-size: 40px; font-weight: 600; padding-bottom: 6px; }
+  .label { font-size: 11px; color: #6b6b6b; }
+  body.running .unit button, body.paused .unit button { visibility: hidden; }
+  body.done .digits { color: var(--done); }
+
+  .controls { display: flex; gap: 8px; justify-content: center; }
+  .controls button {
+    flex: 1; max-width: 140px; height: 40px; border: none; border-radius: 8px;
+    font-size: 17px; font-weight: 600; color: #fff; cursor: pointer;
+  }
+  #startPause { background: var(--start); }
+  body.running #startPause { background: var(--pause); }
+  #reset { background: var(--reset); }
+  .controls button:disabled { opacity: 0.4; cursor: default; }
+</style>
+</head>
+<body>
+  <div class="time">
+    <div class="unit">
+      <button data-unit="hours" data-step="1" aria-label="More hours">▲</button>
+      <div class="digits" id="hours">00</div>
+      <button data-unit="hours" data-step="-1" aria-label="Fewer hours">▼</button>
+      <div class="label">hours</div>
+    </div>
+    <div class="colon">:</div>
+    <div class="unit">
+      <button data-unit="minutes" data-step="1" aria-label="More minutes">▲</button>
+      <div class="digits" id="minutes">05</div>
+      <button data-unit="minutes" data-step="-1" aria-label="Fewer minutes">▼</button>
+      <div class="label">minutes</div>
+    </div>
+    <div class="colon">:</div>
+    <div class="unit">
+      <button data-unit="seconds" data-step="1" aria-label="More seconds">▲</button>
+      <div class="digits" id="seconds">00</div>
+      <button data-unit="seconds" data-step="-1" aria-label="Fewer seconds">▼</button>
+      <div class="label">seconds</div>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="startPause">Start</button>
+    <button id="reset">Reset</button>
+  </div>
+
+<script>
+"use strict";
+
+const LIMITS = { hours: 99, minutes: 59, seconds: 59 };
+
+// the timer, in milliseconds
+const timer = {
+  set: 5 * 60 * 1000,   // the duration chosen with the arrows
+  remaining: 5 * 60 * 1000,
+  endsAt: null,         // when running: the time at which it reaches zero
+};
+
+let tick = null;
+let alarmPlayed = false;
+
+function parts(ms) {
+  const total = Math.ceil(ms / 1000);
+  return {
+    hours: Math.floor(total / 3600),
+    minutes: Math.floor((total % 3600) / 60),
+    seconds: total % 60,
+  };
+}
+
+function remainingNow() {
+  return timer.endsAt === null ? timer.remaining : Math.max(0, timer.endsAt - Date.now());
+}
+
+function state() {
+  if (timer.endsAt !== null) return remainingNow() > 0 ? "running" : "done";
+  if (timer.remaining === 0 && timer.set > 0) return "done";
+  return timer.remaining < timer.set ? "paused" : "stopped";
+}
+
+function show() {
+  const p = parts(remainingNow());
+  for (const unit of Object.keys(LIMITS)) {
+    document.getElementById(unit).textContent = String(p[unit]).padStart(2, "0");
+  }
+
+  const current = state();
+  document.body.className = current;
+  document.getElementById("startPause").textContent = current === "running" ? "Pause" : "Start";
+  document.getElementById("startPause").disabled = current === "done" || timer.set === 0;
+
+  if (current === "done") {
+    stopTicking();
+    if (!alarmPlayed) {
+      alarmPlayed = true;
+      playAlarm();
+    }
+  }
+}
+
+function startTicking() {
+  if (tick === null) tick = setInterval(show, 200);
+}
+
+function stopTicking() {
+  if (tick !== null) {
+    clearInterval(tick);
+    tick = null;
+  }
+}
+
+function changeUnit(unit, step) {
+  const p = parts(timer.set);
+  p[unit] = (p[unit] + step + LIMITS[unit] + 1) % (LIMITS[unit] + 1);
+  timer.set = ((p.hours * 60 + p.minutes) * 60 + p.seconds) * 1000;
+  timer.remaining = timer.set;
+  timer.endsAt = null;
+  alarmPlayed = false;
+  stopTicking();
+  save();
+  show();
+}
+
+function startOrPause() {
+  if (timer.endsAt === null) {
+    if (timer.remaining <= 0) return;
+    timer.endsAt = Date.now() + timer.remaining;
+    alarmPlayed = false;
+    startTicking();
+  } else {
+    timer.remaining = remainingNow();
+    timer.endsAt = null;
+    stopTicking();
+  }
+  save();
+  show();
+}
+
+function reset() {
+  stopTicking();
+  timer.endsAt = null;
+  timer.remaining = timer.set;
+  alarmPlayed = false;
+  save();
+  show();
+}
+
+function playAlarm() {
+  try {
+    const audio = new (window.AudioContext || window.webkitAudioContext)();
+    for (let i = 0; i < 3; i++) {
+      const tone = audio.createOscillator();
+      const volume = audio.createGain();
+      const start = audio.currentTime + i * 0.6;
+      tone.frequency.value = 880;
+      volume.gain.setValueAtTime(0.3, start);
+      volume.gain.exponentialRampToValueAtTime(0.001, start + 0.45);
+      tone.connect(volume).connect(audio.destination);
+      tone.start(start);
+      tone.stop(start + 0.5);
+    }
+  } catch (error) {
+    // no sound available: the flashing display still shows the end
+  }
+}
+
+// --- saving with the page --------------------------------------------------
+
+function save() {
+  if (window.sankore) {
+    window.sankore.setPreference("timer", JSON.stringify(timer));
+  }
+}
+
+function whenApiReady() {
+  // the API is set up asynchronously by CometBoard; outside CometBoard it never comes
+  return new Promise(resolve => {
+    let tries = 0;
+    const wait = setInterval(() => {
+      if (window.sankore || ++tries > 40) {
+        clearInterval(wait);
+        resolve(Boolean(window.sankore));
+      }
+    }, 50);
+  });
+}
+
+async function load() {
+  if (!(await whenApiReady())) return;
+
+  try {
+    const saved = JSON.parse(await window.sankore.async.preference("timer", "null"));
+    if (saved && typeof saved.set === "number") {
+      timer.set = saved.set;
+      timer.remaining = saved.remaining;
+      timer.endsAt = saved.endsAt;
+      // a timer which ended while the page was not shown does not ring again
+      alarmPlayed = saved.endsAt !== null && saved.endsAt <= Date.now();
+    }
+  } catch (error) {
+    // unreadable saved state: keep the default timer
+  }
+
+  if (timer.endsAt !== null) startTicking();
+  show();
+}
+
+for (const button of document.querySelectorAll(".unit button")) {
+  button.addEventListener("click", () => changeUnit(button.dataset.unit, Number(button.dataset.step)));
+}
+document.getElementById("startPause").addEventListener("click", startOrPause);
+document.getElementById("reset").addEventListener("click", reset);
+
+show();
+load();
+</script>
+</body>
+</html>

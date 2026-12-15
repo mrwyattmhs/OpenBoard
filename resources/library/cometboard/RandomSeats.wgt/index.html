@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<!--
+  Random Seats of CometBoard: reads a class list from a Google Sheet published as CSV,
+  then gives every student a random seat number (1 to class size) or random groups of 2, 3 or 4.
+
+  The classes (name and link) are kept on this computer (localStorage of CometBoard), so they
+  are available in every document. The last result is saved with the page.
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Random Seats</title>
+<style>
+  :root {
+    --text: #2b2b2b;
+    --muted: #6b6b6b;
+    --panel: #f4f8f1;
+    --card: #ffffff;
+    --border: #9fbf92;
+    --accent: #3f8f2f;
+    --error: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: "Segoe UI", Arial, sans-serif; color: var(--text); }
+  body {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px;
+    gap: 8px;
+  }
+  button, select, input, textarea { font: inherit; }
+  button {
+    border: none; border-radius: 7px; padding: 6px 12px; cursor: pointer;
+    background: #dfe9da; color: var(--text);
+  }
+  button.primary { background: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: 0.45; cursor: default; }
+  select, input, textarea { border: 1px solid var(--border); border-radius: 6px; padding: 5px 7px; background: #fff; }
+
+  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .bar .spacer { flex: 1; }
+  .modes label { margin-right: 6px; white-space: nowrap; }
+  #status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+  #status.error { color: var(--error); }
+
+  #result { flex: 1; overflow: auto; display: grid; gap: 8px; align-content: start; }
+  #result.seats { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
+  #result.groups { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
+  .seat, .group { background: var(--card); border: 1px solid #d7e4d1; border-radius: 9px; padding: 7px 10px; }
+  .seat { display: flex; gap: 10px; align-items: baseline; font-size: 18px; }
+  .seat .number { font-weight: 700; color: var(--accent); min-width: 2ch; text-align: right; }
+  .group h3 { margin: 0 0 4px; font-size: 16px; color: var(--accent); }
+  .group div { font-size: 17px; line-height: 1.35; }
+  .empty { color: var(--muted); font-size: 15px; padding: 20px; text-align: center; grid-column: 1 / -1; }
+
+  #settings {
+    position: absolute; inset: 8px; background: var(--panel); border: 2px solid var(--border);
+    border-radius: 12px; padding: 12px; overflow: auto; display: none;
+  }
+  #settings.open { display: block; }
+  #settings h2 { margin: 0 0 8px; font-size: 18px; }
+  #settings h3 { margin: 14px 0 6px; font-size: 15px; }
+  #settings p { margin: 4px 0; font-size: 13px; color: var(--muted); }
+  .classRow { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
+  .classRow .name { font-weight: 600; min-width: 120px; }
+  .classRow .link { flex: 1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .form { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: center; }
+  textarea { width: 100%; height: 110px; resize: vertical; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <select id="classChoice" aria-label="Class"></select>
+    <button id="loadNames">Load names</button>
+    <select id="columnChoice" aria-label="Names column" hidden></select>
+    <span class="spacer"></span>
+    <button id="openSettings">Classes…</button>
+  </div>
+
+  <div class="bar modes">
+    <label><input type="radio" name="mode" value="seats" checked> Seat numbers</label>
+    <label><input type="radio" name="mode" value="2"> Pairs</label>
+    <label><input type="radio" name="mode" value="3"> Groups of 3</label>
+    <label><input type="radio" name="mode" value="4"> Groups of 4</label>
+    <span class="spacer"></span>
+    <label id="sortLabel"><input type="checkbox" id="sortByName"> Sort by name</label>
+    <button id="shuffle" class="primary" disabled>Shuffle</button>
+  </div>
+
+  <div id="status"></div>
+  <div id="result" class="seats"><div class="empty">Choose a class and press Load names.</div></div>
+
+  <div id="settings">
+    <div class="bar"><h2>Classes</h2><span class="spacer"></span><button id="closeSettings" class="primary">Done</button></div>
+    <div id="classList"></div>
+
+    <h3>Add a class</h3>
+    <div class="form">
+      <label for="newName">Name</label><input id="newName" placeholder="Period 4">
+      <label for="newLink">Sheet link</label><input id="newLink" placeholder="https://docs.google.com/spreadsheets/d/e/…/pub?gid=…&amp;output=csv">
+    </div>
+    <p>In Google Sheets: <b>File → Share → Publish to web</b>, choose the tab of the class and
+       <b>Comma-separated values (.csv)</b>, press Publish and copy the link.
+       Anyone who has the link can read that tab, so publish only the names.</p>
+    <button id="addClass" class="primary">Add class</button>
+
+    <h3>Or paste the names</h3>
+    <p>One student per line, for example copied from the names column of the sheet.</p>
+    <textarea id="pastedNames"></textarea>
+    <button id="usePasted">Use these names</button>
+  </div>
+
+<script>
+"use strict";
+
+const STORAGE_KEY = "cometboard.randomSeats.classes";
+const LAST_CLASS_KEY = "cometboard.randomSeats.lastClass";
+
+let classes = [];        // [{ name, link }]
+let table = [];          // rows of the loaded sheet
+let hasHeader = false;
+let students = [];       // names of the chosen column
+let lastResult = null;   // { mode, items } shown and saved with the page
+
+// --- small helpers ---------------------------------------------------------
+
+function $(id) { return document.getElementById(id); }
+
+function setStatus(text, isError = false) {
+  $("status").textContent = text;
+  $("status").className = isError ? "error" : "";
+}
+
+function readStorage(key, fallback) {
+  try {
+    const value = localStorage.getItem(key);
+    return value === null ? fallback : JSON.parse(value);
+  } catch (error) {
+    return fallback;
+  }
+}
+
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch (error) {
+    setStatus("The classes could not be saved on this computer.", true);
+  }
+}
+
+function randomIndex(below) {
+  const values = new Uint32Array(1);
+  crypto.getRandomValues(values);
+  return values[0] % below;
+}
+
+function shuffled(list) {
+  const copy = list.slice();
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = randomIndex(i + 1);
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+// --- reading the sheet -----------------------------------------------------
+
+// a published CSV link is used as it is; a link to the sheet itself becomes its CSV export
+function csvLink(link) {
+  const sheet = link.match(/\/spreadsheets\/d\/([a-zA-Z0-9_-]+)\/(?:edit|view)/);
+  if (sheet && !link.includes("/d/e/")) {
+    const tab = link.match(/[#&?]gid=(\d+)/);
+    return `https://docs.google.com/spreadsheets/d/${sheet[1]}/export?format=csv${tab ? "&gid=" + tab[1] : ""}`;
+  }
+  return link;
+}
+
+// CSV as written by Google Sheets: commas, quotes doubled inside quoted cells, new lines in cells
+function parseCsv(text) {
+  const rows = [];
+  let row = [];
+  let cell = "";
+  let quoted = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { cell += '"'; i++; }
+      else if (c === '"') { quoted = false; }
+      else { cell += c; }
+    } else if (c === '"') { quoted = true; }
+    else if (c === ",") { row.push(cell); cell = ""; }
+    else if (c === "\n" || c === "\r") {
+      if (c === "\r" && text[i + 1] === "\n") i++;
+      row.push(cell); rows.push(row); row = []; cell = "";
+    } else { cell += c; }
+  }
+  if (cell !== "" || row.length > 0) { row.push(cell); rows.push(row); }
+
+  return rows.filter(r => r.some(value => value.trim() !== ""));
+}
+
+// the column holding the names: a header with "name" or "student", else the first column
+function guessNameColumn(header) {
+  const index = header.findIndex(title => /name|student/i.test(title));
+  return index >= 0 ? index : 0;
+}
+
+function listColumns() {
+  const choice = $("columnChoice");
+  choice.innerHTML = "";
+  const width = Math.max(...table.map(r => r.length));
+
+  for (let i = 0; i < width; i++) {
+    const option = document.createElement("option");
+    option.value = i;
+    option.textContent = hasHeader && table[0][i] ? table[0][i] : `Column ${String.fromCharCode(65 + i)}`;
+    choice.appendChild(option);
+  }
+
+  choice.value = hasHeader ? guessNameColumn(table[0]) : 0;
+  choice.hidden = width < 2;
+}
+
+function readColumn() {
+  const column = Number($("columnChoice").value || 0);
+  const rows = hasHeader ? table.slice(1) : table;
+  students = rows.map(r => (r[column] || "").trim()).filter(name => name !== "");
+  $("shuffle").disabled = students.length === 0;
+  setStatus(`${students.length} students loaded.`);
+}
+
+function useTable(rows) {
+  table = rows;
+  hasHeader = rows.length > 1 && rows[0].some(title => /name|student|first|last/i.test(title));
+  listColumns();
+  readColumn();
+}
+
+async function loadNames() {
+  const chosen = classes[$("classChoice").value];
+  if (!chosen) {
+    setStatus("Add a class first with Classes…", true);
+    return;
+  }
+
+  setStatus(`Loading ${chosen.name}…`);
+  $("loadNames").disabled = true;
+
+  try {
+    const response = await fetch(csvLink(chosen.link), { cache: "no-store" });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const text = await response.text();
+    if (/^\s*<!DOCTYPE html|^\s*<html/i.test(text)) throw new Error("not a CSV file");
+    useTable(parseCsv(text));
+    writeStorage(LAST_CLASS_KEY, chosen.name);
+  } catch (error) {
+    setStatus("The sheet could not be read. Check that the tab is published as CSV and that " +
+              "the computer is online, or paste the names in Classes…", true);
+  } finally {
+    $("loadNames").disabled = false;
+  }
+}
+
+// --- seats and groups ------------------------------------------------------
+
+// Group sizes as close as possible to the chosen size: fewer, bigger groups or more, smaller
+// groups, whichever changes the size of fewer places. Nobody is left alone in a group.
+function groupSizes(count, size) {
+  const split = groups => {
+    const sizes = Array(groups).fill(Math.floor(count / groups));
+    for (let i = 0; i < count % groups; i++) sizes[i]++;
+    return sizes;
+  };
+
+  const fewerGroups = Math.max(1, Math.floor(count / size));
+  const moreGroups = Math.max(1, Math.ceil(count / size));
+  const studentsAboveSize = count - fewerGroups * size;
+  const emptyPlaces = moreGroups * size - count;
+  const nobodyAlone = moreGroups === 1 || Math.floor(count / moreGroups) >= 2;
+
+  return nobodyAlone && emptyPlaces <= studentsAboveSize ? split(moreGroups) : split(fewerGroups);
+}
+
+function shuffle() {
+  if (students.length === 0) return;
+
+  const mode = document.querySelector("input[name=mode]:checked").value;
+  const order = shuffled(students);
+
+  if (mode === "seats") {
+    lastResult = { mode, items: order.map((name, i) => ({ number: i + 1, name })) };
+  } else {
+    const groups = [];
+    let next = 0;
+    for (const size of groupSizes(order.length, Number(mode))) {
+      groups.push(order.slice(next, next + size));
+      next += size;
+    }
+    lastResult = { mode, items: groups };
+  }
+
+  showResult();
+  save();
+}
+
+function showResult() {
+  const result = $("result");
+  result.innerHTML = "";
+
+  if (!lastResult) {
+    result.className = "seats";
+    result.innerHTML = '<div class="empty">Choose a class and press Load names.</div>';
+    return;
+  }
+
+  $("sortLabel").hidden = lastResult.mode !== "seats";
+
+  if (lastResult.mode === "seats") {
+    result.className = "seats";
+    const items = lastResult.items.slice();
+    if ($("sortByName").checked) items.sort((a, b) => a.name.localeCompare(b.name));
+
+    for (const item of items) {
+      const seat = document.createElement("div");
+      seat.className = "seat";
+      const number = document.createElement("span");
+      number.className = "number";
+      number.textContent = item.number;
+      const name = document.createElement("span");
+      name.textContent = item.name;
+      seat.append(number, name);
+      result.appendChild(seat);
+    }
+  } else {
+    result.className = "groups";
+    lastResult.items.forEach((members, i) => {
+      const group = document.createElement("div");
+      group.className = "group";
+      const title = document.createElement("h3");
+      title.textContent = `Group ${i + 1}`;
+      group.appendChild(title);
+      for (const member of members) {
+        const line = document.createElement("div");
+        line.textContent = member;
+        group.appendChild(line);
+      }
+      result.appendChild(group);
+    });
+  }
+}
+
+// --- classes ---------------------------------------------------------------
+
+function showClasses() {
+  const choice = $("classChoice");
+  const previous = choice.selectedOptions[0] ? choice.selectedOptions[0].textContent : readStorage(LAST_CLASS_KEY, "");
+  choice.innerHTML = "";
+
+  classes.forEach((entry, i) => {
+    const option = document.createElement("option");
+    option.value = i;
+    option.textContent = entry.name;
+    choice.appendChild(option);
+  });
+
+  if (classes.length === 0) {
+    const option = document.createElement("option");
+    option.textContent = "No class yet";
+    option.value = "";
+    choice.appendChild(option);
+  }
+
+  const index = classes.findIndex(entry => entry.name === previous);
+  if (index >= 0) choice.value = index;
+
+  const list = $("classList");
+  list.innerHTML = classes.length ? "" : "<p>No class yet.</p>";
+  classes.forEach((entry, i) => {
+    const row = document.createElement("div");
+    row.className = "classRow";
+    const name = document.createElement("span");
+    name.className = "name";
+    name.textContent = entry.name;
+    const link = document.createElement("span");
+    link.className = "link";
+    link.textContent = entry.link;
+    link.title = entry.link;
+    const remove = document.createElement("button");
+    remove.textContent = "Remove";
+    remove.addEventListener("click", () => {
+      classes.splice(i, 1);
+      writeStorage(STORAGE_KEY, classes);
+      showClasses();
+    });
+    row.append(name, link, remove);
+    list.appendChild(row);
+  });
+}
+
+function addClass() {
+  const name = $("newName").value.trim();
+  const link = $("newLink").value.trim();
+
+  if (!name || !/^https:\/\/docs\.google\.com\/spreadsheets\//.test(link)) {
+    setStatus("Give the class a name and paste the link of its published Google Sheet.", true);
+    return;
+  }
+
+  const existing = classes.findIndex(entry => entry.name === name);
+  if (existing >= 0) classes[existing].link = link;
+  else classes.push({ name, link });
+
+  writeStorage(STORAGE_KEY, classes);
+  $("newName").value = "";
+  $("newLink").value = "";
+  showClasses();
+  $("classChoice").value = classes.findIndex(entry => entry.name === name);
+  setStatus(`${name} added. Press Load names.`);
+}
+
+function usePasted() {
+  const rows = $("pastedNames").value.split(/\r?\n/).map(line => [line.trim()]).filter(r => r[0] !== "");
+  if (rows.length === 0) {
+    setStatus("Paste at least one name.", true);
+    return;
+  }
+  useTable(rows);
+  $("settings").classList.remove("open");
+}
+
+// --- saving with the page --------------------------------------------------
+
+function save() {
+  if (window.sankore) {
+    window.sankore.setPreference("result", JSON.stringify(lastResult));
+  }
+}
+
+function whenApiReady() {
+  // the API is set up asynchronously by CometBoard; outside CometBoard it never comes
+  return new Promise(resolve => {
+    let tries = 0;
+    const wait = setInterval(() => {
+      if (window.sankore || ++tries > 40) {
+        clearInterval(wait);
+        resolve(Boolean(window.sankore));
+      }
+    }, 50);
+  });
+}
+
+async function loadSavedResult() {
+  if (!(await whenApiReady())) return;
+  try {
+    const saved = JSON.parse(await window.sankore.async.preference("result", "null"));
+    if (saved && Array.isArray(saved.items)) {
+      lastResult = saved;
+      const radio = document.querySelector(`input[name=mode][value="${saved.mode}"]`);
+      if (radio) radio.checked = true;
+      showResult();
+    }
+  } catch (error) {
+    // unreadable saved result: start empty
+  }
+}
+
+// --- start -----------------------------------------------------------------
+
+$("loadNames").addEventListener("click", loadNames);
+$("columnChoice").addEventListener("change", readColumn);
+$("shuffle").addEventListener("click", shuffle);
+$("sortByName").addEventListener("change", showResult);
+$("openSettings").addEventListener("click", () => $("settings").classList.add("open"));
+$("closeSettings").addEventListener("click", () => $("settings").classList.remove("open"));
+$("addClass").addEventListener("click", addClass);
+$("usePasted").addEventListener("click", usePasted);
+
+classes = readStorage(STORAGE_KEY, []);
+showClasses();
+loadSavedResult();
+</script>
+</body>
+</html>
