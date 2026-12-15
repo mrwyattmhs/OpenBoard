@@ -25,7 +25,8 @@ from features import (  # noqa: E402
     no_podcast,
     no_web_browser,
     pen_colors,
-    timer_button,
+    student_picker,
+    stylus_palette_buttons,
 )
 
 FEATURES = [
@@ -36,7 +37,8 @@ FEATURES = [
     pen_colors,
     customize_tab,
     monitor_chooser,
-    timer_button,
+    stylus_palette_buttons,
+    student_picker,
     faster_drawing,
     branding,
     default_settings,
