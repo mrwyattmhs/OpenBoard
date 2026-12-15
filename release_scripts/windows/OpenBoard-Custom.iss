@@ -1,5 +1,6 @@
-; Installer for the custom OpenBoard build, created by .github/workflows/windows-build.yml
+; Installer of CometBoard, created by .github/workflows/windows-build.yml
 ; It installs next to an official OpenBoard (own AppId and folder) instead of replacing it.
+; The AppId is the one of the first builds, so that new versions update them.
 
 #define ProjectRoot GetEnv('PROJECT_ROOT')
 #define ThirdParty GetEnv('THIRD_PARTY_ROOT')
@@ -7,16 +8,16 @@
 
 [Setup]
 AppId={{FB94A510-35E0-4BD4-A1A6-2596E2FB0BA9}
-AppName=OpenBoard Custom
+AppName=CometBoard
 AppVersion={#AppVer}
-AppVerName=OpenBoard Custom {#AppVer}
-UninstallDisplayName=OpenBoard Custom
-AppPublisher=OpenBoard (custom build)
-DefaultDirName={autopf}\OpenBoard Custom
-DefaultGroupName=OpenBoard Custom
+AppVerName=CometBoard {#AppVer}
+UninstallDisplayName=CometBoard
+AppPublisher=CometBoard (based on OpenBoard)
+DefaultDirName={autopf}\CometBoard
+DefaultGroupName=CometBoard
 DisableProgramGroupPage=yes
 OutputDir={#ProjectRoot}\install
-OutputBaseFilename=OpenBoard-Custom-Setup-{#AppVer}
+OutputBaseFilename=CometBoard-Setup-{#AppVer}
 SetupIconFile={#ProjectRoot}\resources\win\OpenBoard.ico
 UninstallDisplayIcon={app}\OpenBoard.exe
 Compression=lzma2
@@ -40,19 +41,19 @@ Source: "{#ThirdParty}\microsoft\vcredist_2015_2022.x64.exe"; DestDir: "{tmp}"; 
 Source: "{#ProjectRoot}\build\win32\release\product\*"; Excludes: "*.pdb,*.ilk,*.exp,*.lib,*.obj"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\OpenBoard Custom"; Filename: "{app}\OpenBoard.exe"
-Name: "{group}\{cm:UninstallProgram,OpenBoard Custom}"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\OpenBoard Custom"; Filename: "{app}\OpenBoard.exe"; Tasks: desktopicon
+Name: "{group}\CometBoard"; Filename: "{app}\OpenBoard.exe"
+Name: "{group}\{cm:UninstallProgram,CometBoard}"; Filename: "{uninstallexe}"
+Name: "{autodesktop}\CometBoard"; Filename: "{app}\OpenBoard.exe"; Tasks: desktopicon
 
 [Registry]
-Root: HKCR; Subkey: ".ubz"; ValueType: string; ValueName: ""; ValueData: "OpenBoardFile"; Flags: uninsdeletevalue
-Root: HKCR; Subkey: "OpenBoardFile"; ValueType: string; ValueName: ""; ValueData: "OpenBoard document"; Flags: uninsdeletekey
-Root: HKCR; Subkey: "OpenBoardFile\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\OpenBoard.exe,1"
-Root: HKCR; Subkey: "OpenBoardFile\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\OpenBoard.exe"" ""%1"""
+Root: HKCR; Subkey: ".ubz"; ValueType: string; ValueName: ""; ValueData: "CometBoardFile"; Flags: uninsdeletevalue
+Root: HKCR; Subkey: "CometBoardFile"; ValueType: string; ValueName: ""; ValueData: "CometBoard document"; Flags: uninsdeletekey
+Root: HKCR; Subkey: "CometBoardFile\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\OpenBoard.exe,1"
+Root: HKCR; Subkey: "CometBoardFile\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\OpenBoard.exe"" ""%1"""
 
 [Run]
 Filename: "{tmp}\vcredist_2015_2022.x64.exe"; Parameters: "/install /quiet /norestart"; StatusMsg: "Installing Microsoft Visual C++ runtime..."
-Filename: "{app}\OpenBoard.exe"; Description: "{cm:LaunchProgram,OpenBoard Custom}"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\OpenBoard.exe"; Description: "{cm:LaunchProgram,CometBoard}"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
 Type: filesandordirs; Name: "{app}"
