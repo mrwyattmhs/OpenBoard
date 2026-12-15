@@ -15,6 +15,7 @@ CometBoard is a customized version of [OpenBoard](https://github.com/OpenBoard-o
 - **Menus on the right monitor** when the monitors use different scaling.
 - **Timer.** The magnet (snap to grid) of the stylus palette is replaced by a Timer button, which places a timer on the page: hours, minutes and seconds, Start/Pause and Reset. Snapping still works while Shift is held.
 - **Random Seats.** An application of the library reads a class list from a Google Sheet published as CSV (one tab per class), then gives every student a random seat number or random groups of 2, 3 or 4. Names can also be pasted.
+- **Faster writing.** The page thumbnail in the left palette is updated once the writing pauses, instead of on every paint of the board, which made each paint about four times faster.
 - **No update checks** against the official OpenBoard, which would replace CometBoard. No startup hints, which present OpenBoard.
 
 ## How the code is organized

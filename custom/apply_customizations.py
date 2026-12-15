@@ -18,6 +18,7 @@ from features import (  # noqa: E402
     branding,
     customize_tab,
     default_settings,
+    faster_drawing,
     library,
     monitor_chooser,
     monitors,
@@ -36,6 +37,7 @@ FEATURES = [
     customize_tab,
     monitor_chooser,
     timer_button,
+    faster_drawing,
     branding,
     default_settings,
 ]
