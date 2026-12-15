@@ -1,4 +1,6 @@
 target_sources(${PROJECT_NAME} PRIVATE
+    UBClassStore.cpp
+    UBClassStore.h
     UBCustomizeTab.cpp
     UBCustomizeTab.h
     UBLibraryApplication.cpp

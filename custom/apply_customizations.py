@@ -16,6 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from source_tree import EditError, SourceTree  # noqa: E402
 from features import (  # noqa: E402
     branding,
+    class_store,
     customize_tab,
     default_settings,
     faster_drawing,
@@ -38,6 +39,7 @@ FEATURES = [
     customize_tab,
     monitor_chooser,
     stylus_palette_buttons,
+    class_store,
     student_picker,
     faster_drawing,
     branding,

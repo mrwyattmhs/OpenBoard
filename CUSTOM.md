@@ -15,7 +15,7 @@ CometBoard is a customized version of [OpenBoard](https://github.com/OpenBoard-o
 - **Menus on the right monitor** when the monitors use different scaling.
 - **Timer and Random Seats buttons.** The magnet (snap to grid) and the keyboard of the stylus palette are replaced by Timer and Random Seats buttons, which place these applications on the page. Snapping still works while Shift is held.
 - **Timer.** Hours, minutes and seconds, Start/Pause and Reset; it keeps counting while other pages are shown.
-- **Random Seats.** Gives every student of a class a random seat number or random groups of 2, 3 or 4. A class comes from a Google Sheet published as CSV (one tab per class) or from names typed or pasted in the application.
+- **Random Seats.** Gives every student of a class a random seat number or random groups of 2, 3 or 4. A class comes from a Google Sheet published as CSV (one tab per class) or from names typed or pasted in the application. The classes are kept by CometBoard in `cometboard/classes.json` of the data folder, so they follow the data folder (Google Drive) to other computers.
 - **Random Student.** A raised hand after Erase in the toolbar opens a panel which picks a random student of the chosen class (the classes of Random Seats), without repeating anyone until the whole class was picked. It is also an application of the library.
 - **Faster writing.** The page thumbnail in the left palette is updated once the writing pauses, instead of on every paint of the board, which made each paint about four times faster.
 - **No update checks** against the official OpenBoard, which would replace CometBoard. No startup hints, which present OpenBoard.
@@ -24,7 +24,7 @@ CometBoard is a customized version of [OpenBoard](https://github.com/OpenBoard-o
 
 The code of this repository is the original OpenBoard, plus:
 
-- `src/custom/`: new code of CometBoard (`UBTheme` colors the interface, `UBCustomizeTab` builds the Customize tab, `UBMonitorChooser` and `UBMonitorSpan` choose and span the monitors, `UBLibraryApplication` places an application of the library on the page, `UBStudentPicker` is the raised hand).
+- `src/custom/`: new code of CometBoard (`UBTheme` colors the interface, `UBCustomizeTab` builds the Customize tab, `UBMonitorChooser` and `UBMonitorSpan` choose and span the monitors, `UBLibraryApplication` places an application of the library on the page, `UBStudentPicker` is the raised hand, `UBClassStore` keeps the classes of the applications, since the web engine refuses browser storage to them).
 - `resources/library/cometboard/`: the Timer, Random Seats and Random Student applications (HTML widgets). Random Seats and Random Student share their classes through `classes.js`, of which each keeps an identical copy, since an application is copied into the documents it is placed in.
 - `custom/apply_customizations.py`: applied before each build, it changes the OpenBoard code with exact, checked edits. Each feature has its own module in `custom/features/`. If a newer OpenBoard changes code that an edit relies on, the build stops and names the feature and the file.
 

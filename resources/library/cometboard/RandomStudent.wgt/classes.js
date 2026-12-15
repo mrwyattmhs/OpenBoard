@@ -5,66 +5,105 @@
  * or pasted by the teacher. The names read from a sheet are kept with the class, so that the
  * class can be used without loading the sheet again.
  *
- * The classes are kept in the localStorage of CometBoard, which all its applications share.
+ * The classes are kept by CometBoard in its data directory (src/custom/UBClassStore), reached
+ * through the web channel as window.channel.cometboard: the web engine refuses browser storage
+ * to applications running from local files. Outside CometBoard, e.g. in a browser for tests,
+ * the browser storage is used instead.
+ *
  * Every application is copied into the documents it is placed in, so each one carries its own
  * copy of this file: RandomSeats.wgt/classes.js and RandomStudent.wgt/classes.js are identical.
  */
 "use strict";
 
 const ClassLists = (() => {
-  const CLASSES_KEY = "cometboard.randomSeats.classes";
-  const LAST_CLASS_KEY = "cometboard.randomSeats.lastClass";
+  const CLASSES_KEY = "classes";
+  const LAST_CLASS_KEY = "lastClass";
 
-  function read(key, fallback) {
+  // --- storage ---------------------------------------------------------------
+
+  let storeConnection = null;
+
+  // the store of CometBoard, or null outside CometBoard
+  function store() {
+    if (!storeConnection) {
+      storeConnection = new Promise(resolve => {
+        let tries = 0;
+        const wait = setInterval(() => {
+          const cometboard = window.channel && window.channel.cometboard;
+          if (cometboard || ++tries > 60) {
+            clearInterval(wait);
+            resolve(cometboard || null);
+          }
+        }, 50);
+      });
+    }
+    return storeConnection;
+  }
+
+  async function value(key) {
+    const cometboard = await store();
+    if (cometboard) return new Promise(resolve => cometboard.value(key, resolve));
     try {
-      const value = localStorage.getItem(key);
-      return value === null ? fallback : JSON.parse(value);
+      return localStorage.getItem("cometboard." + key) || "";
     } catch (error) {
-      return fallback;
+      return "";
     }
   }
 
-  function write(key, value) {
+  async function setValue(key, text) {
+    const cometboard = await store();
+    if (cometboard) return new Promise(resolve => cometboard.setValue(key, text, resolve));
     try {
-      localStorage.setItem(key, JSON.stringify(value));
+      localStorage.setItem("cometboard." + key, text);
       return true;
     } catch (error) {
       return false;
     }
   }
 
+  async function readJson(key, fallback) {
+    try {
+      const text = await value(key);
+      return text ? JSON.parse(text) : fallback;
+    } catch (error) {
+      return fallback;
+    }
+  }
+
+  function writeJson(key, data) {
+    return setValue(key, JSON.stringify(data));
+  }
+
+  // --- classes ---------------------------------------------------------------
+
   // [{ name, link, names, column }]: link or names, column of the names in the sheet
-  function all() {
-    const classes = read(CLASSES_KEY, []);
+  async function all() {
+    const classes = await readJson(CLASSES_KEY, []);
     return Array.isArray(classes) ? classes.filter(entry => entry && entry.name) : [];
   }
 
-  function saveAll(classes) {
-    return write(CLASSES_KEY, classes);
+  async function find(name) {
+    return (await all()).find(entry => entry.name === name) || null;
   }
 
-  function find(name) {
-    return all().find(entry => entry.name === name) || null;
-  }
-
-  function save(entry) {
-    const classes = all();
+  async function save(entry) {
+    const classes = await all();
     const index = classes.findIndex(existing => existing.name === entry.name);
     if (index >= 0) classes[index] = entry;
     else classes.push(entry);
-    return saveAll(classes);
+    return writeJson(CLASSES_KEY, classes);
   }
 
-  function remove(name) {
-    return saveAll(all().filter(entry => entry.name !== name));
+  async function remove(name) {
+    return writeJson(CLASSES_KEY, (await all()).filter(entry => entry.name !== name));
   }
 
-  function lastClass() {
-    return read(LAST_CLASS_KEY, "");
+  async function lastClass() {
+    return value(LAST_CLASS_KEY);
   }
 
   function setLastClass(name) {
-    write(LAST_CLASS_KEY, name);
+    return setValue(LAST_CLASS_KEY, name);
   }
 
   // --- names typed or pasted -------------------------------------------------
@@ -146,12 +185,12 @@ const ClassLists = (() => {
     const column = Number.isInteger(entry.column) ? entry.column : guessNameColumn(rows);
     entry.names = namesInColumn(rows, column);
     entry.column = column;
-    save(entry);
+    await save(entry);
     return entry.names;
   }
 
   return {
-    all, find, save, remove, lastClass, setLastClass,
+    all, find, save, remove, lastClass, setLastClass, readJson, writeJson,
     namesFromText, isSheetLink, readSheet, hasHeader, guessNameColumn, namesInColumn, loadNames,
   };
 })();

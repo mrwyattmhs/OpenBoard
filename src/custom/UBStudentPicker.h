@@ -31,8 +31,8 @@ class QWebEngineView;
  * @brief The raised hand of the toolbar, picking a random student.
  *
  * The button opens a small panel under it with the Random Student application of the
- * library (library/cometboard/RandomStudent.wgt), which picks a student at once. The panel
- * uses the web profile of the applications, so that it shares their classes.
+ * library (library/cometboard/RandomStudent.wgt), which picks a student at once. Like the
+ * applications placed on a page, it reaches the classes through UBClassStore.
  */
 class UBStudentPicker : public QWidget
 {

@@ -33,6 +33,7 @@
 #include "core/UBApplication.h"
 #include "web/UBWebController.h"
 
+#include "UBClassStore.h"
 #include "UBLibraryApplication.h"
 
 static const char* const sPickerFolder = "RandomStudent.wgt";
@@ -69,6 +70,10 @@ UBStudentPicker::UBStudentPicker(QWidget* parent)
     mView = new QWebEngineView(this);
     mView->setPage(new QWebEnginePage(UBApplication::webController->webProfile(), mView));
     mView->page()->setBackgroundColor(Qt::transparent);
+
+    // the classes, as for the applications placed on a page
+    UBClassStore::registerIn(mView->page());
+    UBWebController::injectScripts(mView);
 
     auto* layout = new QVBoxLayout(this);
     layout->setContentsMargins(0, 0, 0, 0);

@@ -1,4 +1,5 @@
 HEADERS += \
+    src/custom/UBClassStore.h \
     src/custom/UBCustomizeTab.h \
     src/custom/UBLibraryApplication.h \
     src/custom/UBMonitorChooser.h \
@@ -7,6 +8,7 @@ HEADERS += \
     src/custom/UBTheme.h
 
 SOURCES += \
+    src/custom/UBClassStore.cpp \
     src/custom/UBCustomizeTab.cpp \
     src/custom/UBLibraryApplication.cpp \
     src/custom/UBMonitorChooser.cpp \

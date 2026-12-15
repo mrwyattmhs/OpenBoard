@@ -4,7 +4,7 @@
   (1 to class size) or random groups of 2, 3 or 4.
 
   The classes come from Google Sheets published as CSV, or from names typed or pasted by the
-  teacher (classes.js). The last result is saved with the page.
+  teacher, and are kept by CometBoard (classes.js). The last result is saved with the page.
 -->
 <html>
 <head>
@@ -148,7 +148,7 @@ function shuffled(list) {
   return copy;
 }
 
-function chosenClass() {
+async function chosenClass() {
   return ClassLists.find($("classChoice").value);
 }
 
@@ -177,23 +177,23 @@ function listColumns(entry) {
   choice.hidden = width < 2;
 }
 
-function onColumnChosen() {
-  const entry = chosenClass();
+async function onColumnChosen() {
+  const entry = await chosenClass();
   if (!entry) return;
   entry.column = Number($("columnChoice").value);
   entry.names = ClassLists.namesInColumn(rows, entry.column);
-  ClassLists.save(entry);
+  await ClassLists.save(entry);
   useNames(entry.names);
 }
 
 async function loadNames() {
-  const entry = chosenClass();
+  const entry = await chosenClass();
   if (!entry) {
     setStatus("Add a class first with Classes…", true);
     return;
   }
 
-  ClassLists.setLastClass(entry.name);
+  await ClassLists.setLastClass(entry.name);
   $("columnChoice").hidden = true;
 
   if (!entry.link) {
@@ -209,7 +209,7 @@ async function loadNames() {
     if (!Number.isInteger(entry.column)) entry.column = ClassLists.guessNameColumn(rows);
     listColumns(entry);
     entry.names = ClassLists.namesInColumn(rows, entry.column);
-    ClassLists.save(entry);
+    await ClassLists.save(entry);
     useNames(entry.names);
   } catch (error) {
     if (entry.names && entry.names.length) {
@@ -314,10 +314,10 @@ function showResult() {
 
 // --- classes ---------------------------------------------------------------
 
-function showClasses(selected) {
-  const classes = ClassLists.all();
+async function showClasses(selected) {
+  const classes = await ClassLists.all();
   const choice = $("classChoice");
-  const current = selected || choice.value || ClassLists.lastClass();
+  const current = selected || choice.value || await ClassLists.lastClass();
   choice.innerHTML = "";
 
   for (const entry of classes) {
@@ -355,9 +355,9 @@ function showClasses(selected) {
     edit.addEventListener("click", () => editClass(entry));
     const remove = document.createElement("button");
     remove.textContent = "Remove";
-    remove.addEventListener("click", () => {
-      ClassLists.remove(entry.name);
-      showClasses();
+    remove.addEventListener("click", async () => {
+      await ClassLists.remove(entry.name);
+      await showClasses();
     });
     row.append(name, source, edit, remove);
     list.appendChild(row);
@@ -380,7 +380,7 @@ function clearForm() {
   setFormStatus("");
 }
 
-function saveClass() {
+async function saveClass() {
   const name = $("className").value.trim();
   const link = $("classLink").value.trim();
   const names = ClassLists.namesFromText($("classNames").value);
@@ -398,7 +398,7 @@ function saveClass() {
     return;
   }
 
-  const previous = ClassLists.find(name);
+  const previous = await ClassLists.find(name);
   const entry = link ? { name, link } : { name, names };
   // keep the names read from the same sheet, so that the class works before it is loaded again
   if (link && previous && previous.link === link) {
@@ -406,12 +406,12 @@ function saveClass() {
     entry.column = previous.column;
   }
 
-  if (!ClassLists.save(entry)) {
-    setFormStatus("The class could not be saved on this computer.", true);
+  if (!(await ClassLists.save(entry))) {
+    setFormStatus("The class could not be saved. Check that the CometBoard folder can be written.", true);
     return;
   }
 
-  showClasses(name);
+  await showClasses(name);
   clearForm();
   setFormStatus(`${name} saved.`);
   setStatus(`${name} saved. Press Load names.`);
@@ -459,7 +459,7 @@ $("loadNames").addEventListener("click", loadNames);
 $("columnChoice").addEventListener("change", onColumnChosen);
 $("shuffle").addEventListener("click", shuffle);
 $("sortByName").addEventListener("change", showResult);
-$("openSettings").addEventListener("click", () => { showClasses(); $("settings").classList.add("open"); });
+$("openSettings").addEventListener("click", async () => { await showClasses(); $("settings").classList.add("open"); });
 $("closeSettings").addEventListener("click", () => $("settings").classList.remove("open"));
 $("saveClass").addEventListener("click", saveClass);
 $("clearForm").addEventListener("click", clearForm);

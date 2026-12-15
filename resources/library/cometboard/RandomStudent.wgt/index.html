@@ -2,7 +2,7 @@
 <!--
   Random Student of CometBoard: picks a random student of a class. A student is not picked
   again until everyone of the class was picked. The classes are those of Random Seats
-  (classes.js).
+  (classes.js), kept by CometBoard.
 
   It is opened by the raised hand of the toolbar (src/custom/UBStudentPicker), which calls
   pickOnOpen() each time, and can also be placed on a page from the library.
@@ -68,7 +68,7 @@
 <script>
 "use strict";
 
-const REMAINING_KEY = "cometboard.randomStudent.remaining.";
+const REMAINING_KEY = "remaining.";
 
 function $(id) { return document.getElementById(id); }
 
@@ -88,34 +88,26 @@ function randomIndex(below) {
 }
 
 // students of the class not picked yet; everyone again once all were picked
-function remaining(className, names) {
-  let left = [];
-  try {
-    left = JSON.parse(localStorage.getItem(REMAINING_KEY + className) || "[]");
-  } catch (error) {
-    left = [];
-  }
+async function remaining(className, names) {
+  let left = await ClassLists.readJson(REMAINING_KEY + className, []);
   left = Array.isArray(left) ? left.filter(name => names.includes(name)) : [];
   return left.length ? left : names.slice();
 }
 
 function setRemaining(className, left) {
-  try {
-    localStorage.setItem(REMAINING_KEY + className, JSON.stringify(left));
-  } catch (error) {
-    // not kept: students may be picked again sooner
-  }
+  // not kept when it fails: students may then be picked again sooner
+  return ClassLists.writeJson(REMAINING_KEY + className, left);
 }
 
-function showLeft(className, names) {
-  const left = remaining(className, names).length;
+async function showLeft(className, names) {
+  const left = (await remaining(className, names)).length;
   $("left").textContent = names.length ? `${left} of ${names.length} left` : "";
 }
 
-function showClasses() {
-  const classes = ClassLists.all();
+async function showClasses() {
+  const classes = await ClassLists.all();
   const choice = $("classChoice");
-  const current = choice.value || ClassLists.lastClass();
+  const current = choice.value || await ClassLists.lastClass();
   choice.innerHTML = "";
 
   for (const entry of classes) {
@@ -130,7 +122,7 @@ function showClasses() {
 }
 
 async function namesOfChosenClass() {
-  const entry = ClassLists.find($("classChoice").value);
+  const entry = await ClassLists.find($("classChoice").value);
   if (!entry) return null;
 
   if (entry.names && entry.names.length) return entry.names;
@@ -141,14 +133,14 @@ async function namesOfChosenClass() {
 }
 
 async function pick() {
-  if (!showClasses()) {
+  if (!(await showClasses())) {
     show("No class yet. Add your classes in Random Seats, with Classes…", "message");
     $("left").textContent = "";
     return;
   }
 
   const className = $("classChoice").value;
-  ClassLists.setLastClass(className);
+  await ClassLists.setLastClass(className);
 
   try {
     const names = await namesOfChosenClass();
@@ -157,11 +149,11 @@ async function pick() {
       return;
     }
 
-    const left = remaining(className, names);
+    const left = await remaining(className, names);
     const student = left.splice(randomIndex(left.length), 1)[0];
-    setRemaining(className, left);
+    await setRemaining(className, left);
     show(student, "picked");
-    showLeft(className, names);
+    await showLeft(className, names);
   } catch (error) {
     show("The sheet of this class could not be read. Open it once in Random Seats.", "error");
   }
@@ -170,9 +162,9 @@ async function pick() {
 async function startOver() {
   const className = $("classChoice").value;
   if (!className) return;
-  setRemaining(className, []);
-  const entry = ClassLists.find(className);
-  showLeft(className, entry && entry.names ? entry.names : []);
+  await setRemaining(className, []);
+  const entry = await ClassLists.find(className);
+  await showLeft(className, entry && entry.names ? entry.names : []);
   show("Everyone can be picked again.", "message");
 }
 
