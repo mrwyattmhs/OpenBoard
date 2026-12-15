@@ -90,6 +90,42 @@ replace("src/board/UBFeaturesController.cpp",
         "            <<  QPair<QUrl, UBFeature>(mAdminShapesDirectoryPath, shapesElement)\n"
         "            <<  QPair<QUrl, UBFeature>(trashDirectoryPath, trashElement);")
 
+# --- Menus on the wrong monitor ----------------------------------------------
+# With monitors using a different scaling, Qt may keep the primary monitor for a window
+# moved to another monitor, so that its menus open on the primary monitor. Each window
+# is now explicitly given the monitor it is shown on.
+
+DISPLAY_MANAGER = "src/core/UBDisplayManager.cpp"
+
+replace(DISPLAY_MANAGER,
+        "        widget(ScreenRole::Desktop)->hide();\n"
+        "        widget(ScreenRole::Desktop)->setGeometry(screen(ScreenRole::Control)->geometry());\n",
+        "        widget(ScreenRole::Desktop)->hide();\n"
+        "        widget(ScreenRole::Desktop)->setScreen(screen(ScreenRole::Control));\n"
+        "        widget(ScreenRole::Desktop)->setGeometry(screen(ScreenRole::Control)->geometry());\n")
+
+replace(DISPLAY_MANAGER,
+        "        controlWidget->showNormal();\n",
+        "        controlWidget->showNormal();\n"
+        "\n"
+        "        // Custom build: tell Qt which screen the window is on. Otherwise, with screens using a\n"
+        "        // different scaling, Qt may keep the primary screen and open menus and dialogs there.\n"
+        "        controlWidget->setScreen(screen(ScreenRole::Control));\n")
+
+replace(DISPLAY_MANAGER,
+        "        widget(ScreenRole::Display)->showNormal();\n"
+        "        widget(ScreenRole::Display)->setGeometry(screenGeometry(ScreenRole::Display));\n",
+        "        widget(ScreenRole::Display)->showNormal();\n"
+        "        widget(ScreenRole::Display)->setScreen(screen(ScreenRole::Display));\n"
+        "        widget(ScreenRole::Display)->setGeometry(screenGeometry(ScreenRole::Display));\n")
+
+replace(DISPLAY_MANAGER,
+        "                previous->showNormal();\n"
+        "                previous->setGeometry(screenGeometry(role));\n",
+        "                previous->showNormal();\n"
+        "                previous->setScreen(screen(role));\n"
+        "                previous->setGeometry(screenGeometry(role));\n")
+
 # --- Default settings (etc/OpenBoard.config) ---------------------------------
 
 CONFIG = "resources/etc/OpenBoard.config"
