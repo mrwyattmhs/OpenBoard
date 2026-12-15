@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<!--
+  Random Student of CometBoard: picks a random student of a class. A student is not picked
+  again until everyone of the class was picked. The classes are those of Random Seats
+  (classes.js).
+
+  It is opened by the raised hand of the toolbar (src/custom/UBStudentPicker), which calls
+  pickOnOpen() each time, and can also be placed on a page from the library.
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Random Student</title>
+<script src="classes.js"></script>
+<style>
+  :root {
+    --text: #2b2b2b;
+    --muted: #6b6b6b;
+    --panel: #f4f8f1;
+    --border: #9fbf92;
+    --accent: #3f8f2f;
+    --error: #b3261e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font-family: "Segoe UI", Arial, sans-serif; color: var(--text); }
+  body {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 14px;
+    display: flex;
+    flex-direction: column;
+    padding: 10px 12px;
+    gap: 8px;
+    user-select: none;
+  }
+  button, select { font: inherit; }
+  button { border: none; border-radius: 7px; padding: 6px 12px; cursor: pointer; background: #dfe9da; color: var(--text); }
+  button.primary { background: var(--accent); color: #fff; font-weight: 600; }
+  select { border: 1px solid var(--border); border-radius: 6px; padding: 5px 7px; background: #fff; flex: 1; }
+  .bar { display: flex; align-items: center; gap: 8px; }
+  #close { padding: 4px 10px; font-size: 18px; line-height: 1; background: transparent; }
+  body.inPage #close { display: none; }
+
+  #student {
+    flex: 1; display: flex; align-items: center; justify-content: center; text-align: center;
+    font-size: 40px; font-weight: 700; color: var(--accent); overflow-wrap: anywhere;
+  }
+  #student.message { font-size: 16px; font-weight: 400; color: var(--muted); }
+  #student.error { font-size: 16px; font-weight: 400; color: var(--error); }
+  #student.picked { animation: pop 0.35s ease-out; }
+  @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  #left { font-size: 13px; color: var(--muted); flex: 1; }
+</style>
+</head>
+<body>
+  <div class="bar">
+    <select id="classChoice" aria-label="Class"></select>
+    <button id="close" aria-label="Close">×</button>
+  </div>
+  <div id="student" class="message">Choose a class.</div>
+  <div class="bar">
+    <button id="pick" class="primary">Pick a student</button>
+    <span id="left"></span>
+    <button id="startOver">Start over</button>
+  </div>
+
+<script>
+"use strict";
+
+const REMAINING_KEY = "cometboard.randomStudent.remaining.";
+
+function $(id) { return document.getElementById(id); }
+
+function show(text, kind = "") {
+  const student = $("student");
+  student.textContent = text;
+  // removing the class first restarts the animation of a new pick
+  student.className = "";
+  void student.offsetWidth;
+  student.className = kind;
+}
+
+function randomIndex(below) {
+  const values = new Uint32Array(1);
+  crypto.getRandomValues(values);
+  return values[0] % below;
+}
+
+// students of the class not picked yet; everyone again once all were picked
+function remaining(className, names) {
+  let left = [];
+  try {
+    left = JSON.parse(localStorage.getItem(REMAINING_KEY + className) || "[]");
+  } catch (error) {
+    left = [];
+  }
+  left = Array.isArray(left) ? left.filter(name => names.includes(name)) : [];
+  return left.length ? left : names.slice();
+}
+
+function setRemaining(className, left) {
+  try {
+    localStorage.setItem(REMAINING_KEY + className, JSON.stringify(left));
+  } catch (error) {
+    // not kept: students may be picked again sooner
+  }
+}
+
+function showLeft(className, names) {
+  const left = remaining(className, names).length;
+  $("left").textContent = names.length ? `${left} of ${names.length} left` : "";
+}
+
+function showClasses() {
+  const classes = ClassLists.all();
+  const choice = $("classChoice");
+  const current = choice.value || ClassLists.lastClass();
+  choice.innerHTML = "";
+
+  for (const entry of classes) {
+    const option = document.createElement("option");
+    option.value = entry.name;
+    option.textContent = entry.name;
+    choice.appendChild(option);
+  }
+
+  if (classes.some(entry => entry.name === current)) choice.value = current;
+  return classes.length > 0;
+}
+
+async function namesOfChosenClass() {
+  const entry = ClassLists.find($("classChoice").value);
+  if (!entry) return null;
+
+  if (entry.names && entry.names.length) return entry.names;
+
+  // a sheet which was never loaded
+  show(`Loading ${entry.name}…`, "message");
+  return ClassLists.loadNames(entry);
+}
+
+async function pick() {
+  if (!showClasses()) {
+    show("No class yet. Add your classes in Random Seats, with Classes…", "message");
+    $("left").textContent = "";
+    return;
+  }
+
+  const className = $("classChoice").value;
+  ClassLists.setLastClass(className);
+
+  try {
+    const names = await namesOfChosenClass();
+    if (!names || names.length === 0) {
+      show("This class has no names yet.", "message");
+      return;
+    }
+
+    const left = remaining(className, names);
+    const student = left.splice(randomIndex(left.length), 1)[0];
+    setRemaining(className, left);
+    show(student, "picked");
+    showLeft(className, names);
+  } catch (error) {
+    show("The sheet of this class could not be read. Open it once in Random Seats.", "error");
+  }
+}
+
+async function startOver() {
+  const className = $("classChoice").value;
+  if (!className) return;
+  setRemaining(className, []);
+  const entry = ClassLists.find(className);
+  showLeft(className, entry && entry.names ? entry.names : []);
+  show("Everyone can be picked again.", "message");
+}
+
+// called by the raised hand of the toolbar each time the panel opens
+function pickOnOpen() {
+  pick();
+}
+
+function close() {
+  // the toolbar panel hides itself when the title changes to "close"
+  document.title = "close " + Date.now();
+}
+
+$("pick").addEventListener("click", pick);
+$("startOver").addEventListener("click", startOver);
+$("classChoice").addEventListener("change", pick);
+$("close").addEventListener("click", close);
+
+// placed on a page, the application has no panel to close
+if (!location.hash.includes("panel")) document.body.classList.add("inPage");
+
+showClasses();
+</script>
+</body>
+</html>

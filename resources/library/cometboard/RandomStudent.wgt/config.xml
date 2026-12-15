@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets"
+        id="https://github.com/mrwyattmhs/OpenBoard/widgets/random-student"
+        version="1.0"
+        width="380"
+        height="250">
+    <name>Random Student</name>
+    <description>Picks a random student of a class, without repeating until everyone was picked</description>
+    <content src="index.html"/>
+</widget>
