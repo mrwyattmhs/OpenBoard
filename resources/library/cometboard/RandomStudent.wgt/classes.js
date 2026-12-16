@@ -98,6 +98,16 @@ const ClassLists = (() => {
     return writeJson(CLASSES_KEY, (await all()).filter(entry => entry.name !== name));
   }
 
+  // moves a class up (-1) or down (+1) in the list, which is the order of the dropdowns
+  async function move(name, step) {
+    const classes = await all();
+    const from = classes.findIndex(entry => entry.name === name);
+    const to = from + step;
+    if (from < 0 || to < 0 || to >= classes.length) return true;
+    [classes[from], classes[to]] = [classes[to], classes[from]];
+    return writeJson(CLASSES_KEY, classes);
+  }
+
   async function lastClass() {
     return value(LAST_CLASS_KEY);
   }
@@ -110,6 +120,45 @@ const ClassLists = (() => {
 
   function namesFromText(text) {
     return text.split(/\r?\n/).map(line => line.trim()).filter(line => line !== "");
+  }
+
+  // --- names as shown --------------------------------------------------------
+
+  // "Ava Martinez" and "Martinez, Ava" are first name and last name; one word is a first name
+  function nameParts(name) {
+    const text = String(name).trim().replace(/\s+/g, " ");
+    const comma = text.indexOf(",");
+    if (comma > 0) {
+      const first = text.slice(comma + 1).trim().split(" ")[0];
+      return first ? { first, last: text.slice(0, comma).trim() } : { first: text.slice(0, comma), last: "" };
+    }
+    const words = text.split(" ");
+    return words.length > 1 ? { first: words[0], last: words[words.length - 1] } : { first: text, last: "" };
+  }
+
+  // The names as shown: first name and initial of the last name ("Ava M."). Where two students
+  // would look the same, more letters of their last names are shown ("Ava Ma.", "Ava Mo.").
+  function shortNames(names) {
+    const parts = names.map(nameParts);
+    const letters = names.map(() => 1);
+    const label = (part, count) => part.last
+      ? `${part.first} ${part.last.slice(0, count)}${count < part.last.length ? "." : ""}`
+      : part.first;
+
+    for (let changed = true; changed;) {
+      changed = false;
+      const labels = parts.map((part, i) => label(part, letters[i]));
+      const counts = {};
+      for (const text of labels) counts[text] = (counts[text] || 0) + 1;
+      labels.forEach((text, i) => {
+        if (counts[text] > 1 && letters[i] < parts[i].last.length) {
+          letters[i]++;
+          changed = true;
+        }
+      });
+    }
+
+    return new Map(names.map((name, i) => [name, label(parts[i], letters[i])]));
   }
 
   // --- Google Sheets ---------------------------------------------------------
@@ -190,7 +239,7 @@ const ClassLists = (() => {
   }
 
   return {
-    all, find, save, remove, lastClass, setLastClass, readJson, writeJson,
-    namesFromText, isSheetLink, readSheet, hasHeader, guessNameColumn, namesInColumn, loadNames,
+    all, find, save, remove, move, lastClass, setLastClass, readJson, writeJson,
+    namesFromText, shortNames, isSheetLink, readSheet, hasHeader, guessNameColumn, namesInColumn, loadNames,
   };
 })();

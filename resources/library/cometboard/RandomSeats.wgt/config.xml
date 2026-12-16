@@ -2,8 +2,8 @@
 <widget xmlns="http://www.w3.org/ns/widgets"
         id="https://github.com/mrwyattmhs/OpenBoard/widgets/random-seats"
         version="1.0"
-        width="760"
-        height="520">
+        width="820"
+        height="600">
     <name>Random Seats</name>
     <description>Random seat numbers or groups from a class list in Google Sheets</description>
     <content src="index.html"/>
