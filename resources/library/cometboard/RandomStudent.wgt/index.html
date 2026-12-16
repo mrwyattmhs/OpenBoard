@@ -152,7 +152,7 @@ async function pick() {
     const left = await remaining(className, names);
     const student = left.splice(randomIndex(left.length), 1)[0];
     await setRemaining(className, left);
-    show(student, "picked");
+    show(ClassLists.shortNames(names).get(student), "picked");
     await showLeft(className, names);
   } catch (error) {
     show("The sheet of this class could not be read. Open it once in Random Seats.", "error");
