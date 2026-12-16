@@ -1,16 +1,19 @@
 <!DOCTYPE html>
 <!--
   Random Seats of CometBoard: gives every student of a class a random seat number
-  (1 to class size) or random groups of 2, 3 or 4.
+  (1 to class size) or random groups of 2, 3 or 4, and puts the seat numbers on a seating
+  chart: a picture of the room with numbered boxes (chart.js).
 
   The classes come from Google Sheets published as CSV, or from names typed or pasted by the
-  teacher, and are kept by CometBoard (classes.js). The last result is saved with the page.
+  teacher, and are kept by CometBoard (classes.js), as are the seating charts. The last result
+  and the names placed on the chart are saved with the page.
 -->
 <html>
 <head>
 <meta charset="UTF-8">
 <title>Random Seats</title>
 <script src="classes.js"></script>
+<script src="chart.js"></script>
 <style>
   :root {
     --text: #2b2b2b;
@@ -47,14 +50,16 @@
   #status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
   #status.error, #formStatus.error { color: var(--error); }
 
-  #result { flex: 1; overflow: auto; display: grid; gap: 8px; align-content: start; }
-  #result.seats { grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); }
-  #result.groups { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); }
-  .seat, .group { background: var(--card); border: 1px solid #d7e4d1; border-radius: 9px; padding: 7px 10px; }
-  .seat { display: flex; gap: 10px; align-items: baseline; font-size: 18px; }
+  /* sizes in em: the text size of #result is chosen so that everyone fits the window */
+  #result { flex: 1; min-height: 0; overflow: auto; display: grid; gap: 0.45em; align-content: start; font-size: 18px; }
+  #result.seats { grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); }
+  #result.groups { grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); }
+  .seat, .group { background: var(--card); border: 1px solid #d7e4d1; border-radius: 0.5em; padding: 0.35em 0.55em; min-width: 0; }
+  .seat { display: flex; gap: 0.55em; align-items: baseline; }
   .seat .number { font-weight: 700; color: var(--accent); min-width: 2ch; text-align: right; }
-  .group h3 { margin: 0 0 4px; font-size: 16px; color: var(--accent); }
-  .group div { font-size: 17px; line-height: 1.35; }
+  .seat span:last-child, .group div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .group h3 { margin: 0 0 0.2em; font-size: 0.9em; color: var(--accent); }
+  .group div { font-size: 0.95em; line-height: 1.3; }
   .empty { color: var(--muted); font-size: 15px; padding: 20px; text-align: center; grid-column: 1 / -1; }
 
   #settings {
@@ -67,19 +72,62 @@
   #settings p { margin: 4px 0; font-size: 13px; color: var(--muted); }
   .classRow { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
   .classRow .name { font-weight: 600; min-width: 120px; }
+  .classRow .move { padding: 4px 8px; }
   .classRow .source { flex: 1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .form { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: start; }
   .form label { padding-top: 6px; }
   textarea { width: 100%; height: 120px; resize: vertical; }
   #formStatus { font-size: 13px; min-height: 1.2em; margin: 6px 0; }
+
+  /* tabs */
+  .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--border); }
+  .tab { border-radius: 8px 8px 0 0; padding: 6px 16px; background: transparent; color: var(--muted); }
+  .tab.active { background: var(--border); color: #fff; font-weight: 600; }
+  .tabPage { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 8px; }
+  .tabPage.active { display: flex; }
+
+  /* seating chart */
+  #chartStatus, #editorStatus { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+  #chartStatus.error, #editorStatus.error { color: var(--error); }
+  .stageArea { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .stage { position: relative; background: #fff; border-radius: 6px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
+  .stage img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
+  .stage .layer { position: absolute; inset: 0; }
+  .seatBox { position: absolute; display: flex; align-items: center; justify-content: center; }
+  .seatName {
+    display: block; max-width: 96%; margin-top: 10%; padding: 1px 2px; border-radius: 5px; text-align: center; line-height: 1.1;
+    background: rgba(255, 255, 255, 0.85); color: #1f4f16; font-weight: 700; overflow-wrap: normal;
+  }
+
+  /* chart editor */
+  #chartEditor {
+    position: absolute; inset: 8px; background: var(--panel); border: 2px solid var(--border);
+    border-radius: 12px; padding: 12px; display: none; flex-direction: column; gap: 8px;
+  }
+  #chartEditor.open { display: flex; }
+  #chartEditor h2 { margin: 0; font-size: 18px; }
+  #editorStage { cursor: crosshair; }
+  .found { position: absolute; border: 2px dashed rgba(63, 143, 47, 0.55); border-radius: 3px; }
+  .numbered {
+    position: absolute; display: flex; align-items: center; justify-content: center;
+    background: rgba(63, 143, 47, 0.25); border: 2px solid var(--accent); border-radius: 3px;
+  }
+  .numbered span { background: var(--accent); color: #fff; font-weight: 700; border-radius: 999px; padding: 1px 7px; font-size: 14px; }
 </style>
 </head>
 <body>
+  <div class="tabs">
+    <button class="tab active" data-tab="seatsTab">Seats &amp; Groups</button>
+    <button class="tab" data-tab="chartTab">Seating Chart</button>
+  </div>
+
+  <section id="seatsTab" class="tabPage active">
   <div class="bar">
     <select id="classChoice" aria-label="Class"></select>
     <button id="loadNames">Load names</button>
     <select id="columnChoice" aria-label="Names column" hidden></select>
     <span class="spacer"></span>
+    <button id="toChart" disabled title="Put the names in the boxes of the same numbers">Place on chart</button>
     <button id="openSettings">Classes…</button>
   </div>
 
@@ -95,6 +143,44 @@
 
   <div id="status"></div>
   <div id="result" class="seats"><div class="empty">Choose a class and press Load names.</div></div>
+  </section>
+
+  <section id="chartTab" class="tabPage">
+    <div class="bar">
+      <select id="chartChoice" aria-label="Seating chart"></select>
+      <button id="placeNames" class="primary">Place names</button>
+      <button id="clearNames">Clear names</button>
+      <span class="spacer"></span>
+      <button id="newChart">New chart…</button>
+      <button id="renumberChart">Renumber</button>
+      <button id="removeChart">Remove</button>
+    </div>
+    <div id="chartStatus"></div>
+    <div id="chartArea" class="stageArea">
+      <div id="chartStage" class="stage"><img id="chartImage" alt="Seating chart"><div id="chartSeats" class="layer"></div></div>
+    </div>
+  </section>
+
+  <div id="chartEditor">
+    <div class="bar">
+      <h2 id="editorTitle">New seating chart</h2>
+      <span class="spacer"></span>
+      <button id="editorCancel">Cancel</button>
+      <button id="editorSave" class="primary" disabled>Save chart</button>
+    </div>
+    <div class="bar">
+      <label for="chartName">Name</label><input id="chartName" placeholder="Room 214">
+      <button id="choosePicture">Choose picture…</button>
+      <input type="file" id="chartFile" accept="image/png,image/jpeg,image/gif,image/bmp,image/webp" hidden>
+      <span class="spacer"></span>
+      <button id="editorUndo" disabled>Undo</button>
+      <button id="editorRestart" disabled>Start over</button>
+    </div>
+    <div id="editorStatus"></div>
+    <div id="editorArea" class="stageArea">
+      <div id="editorStage" class="stage"><img id="editorImage" alt=""><div id="editorSeats" class="layer"></div></div>
+    </div>
+  </div>
 
   <div id="settings">
     <div class="bar"><h2>Classes</h2><span class="spacer"></span><button id="closeSettings" class="primary">Done</button></div>
@@ -270,6 +356,8 @@ function showResult() {
   const result = $("result");
   result.innerHTML = "";
 
+  $("toChart").disabled = !lastResult || lastResult.mode !== "seats";
+
   if (!lastResult) {
     result.className = "seats";
     result.innerHTML = '<div class="empty">Choose a class and press Load names.</div>';
@@ -277,6 +365,8 @@ function showResult() {
   }
 
   $("sortLabel").hidden = lastResult.mode !== "seats";
+  const everyone = lastResult.mode === "seats" ? lastResult.items.map(item => item.name) : lastResult.items.flat();
+  const shown = ClassLists.shortNames(everyone);
 
   if (lastResult.mode === "seats") {
     result.className = "seats";
@@ -290,7 +380,7 @@ function showResult() {
       number.className = "number";
       number.textContent = item.number;
       const name = document.createElement("span");
-      name.textContent = item.name;
+      name.textContent = shown.get(item.name);
       seat.append(number, name);
       result.appendChild(seat);
     }
@@ -304,12 +394,38 @@ function showResult() {
       group.appendChild(title);
       for (const member of members) {
         const line = document.createElement("div");
-        line.textContent = member;
+        line.textContent = shown.get(member);
         group.appendChild(line);
       }
       result.appendChild(group);
     });
   }
+
+  fitResult();
+}
+
+// The largest text with which every seat or group fits the window, without scrolling.
+// Scrolling is left only when even small text does not fit.
+const SMALLEST_TEXT = 11;
+const LARGEST_TEXT = 64;
+
+function fitResult() {
+  const result = $("result");
+  if (!lastResult || !result.clientHeight) return;
+
+  const fits = size => {
+    result.style.fontSize = `${size}px`;
+    return result.scrollHeight <= result.clientHeight + 1 && result.scrollWidth <= result.clientWidth + 1;
+  };
+
+  let low = SMALLEST_TEXT, high = LARGEST_TEXT;
+  if (fits(high)) return;
+  while (high - low > 0.5) {
+    const middle = (low + high) / 2;
+    if (fits(middle)) low = middle;
+    else high = middle;
+  }
+  fits(low);
 }
 
 // --- classes ---------------------------------------------------------------
@@ -339,9 +455,11 @@ async function showClasses(selected) {
   const list = $("classList");
   list.innerHTML = classes.length ? "" : "<p>No class yet.</p>";
 
-  for (const entry of classes) {
+  classes.forEach((entry, index) => {
     const row = document.createElement("div");
     row.className = "classRow";
+    const up = moveButton("▲", "Move up", entry.name, -1, index === 0);
+    const down = moveButton("▼", "Move down", entry.name, 1, index === classes.length - 1);
     const name = document.createElement("span");
     name.className = "name";
     name.textContent = entry.name;
@@ -359,9 +477,27 @@ async function showClasses(selected) {
       await ClassLists.remove(entry.name);
       await showClasses();
     });
-    row.append(name, source, edit, remove);
+    row.append(up, down, name, source, edit, remove);
     list.appendChild(row);
-  }
+  });
+}
+
+// the order of the list is the order of the class dropdowns, here and in Random Student
+function moveButton(text, title, className, step, disabled) {
+  const button = document.createElement("button");
+  button.className = "move";
+  button.textContent = text;
+  button.title = title;
+  button.setAttribute("aria-label", `${title}: ${className}`);
+  button.disabled = disabled;
+  button.addEventListener("click", async () => {
+    if (!(await ClassLists.move(className, step))) {
+      setFormStatus("The new order could not be saved. Check that the CometBoard folder can be written.", true);
+      return;
+    }
+    await showClasses();
+  });
+  return button;
 }
 
 function editClass(entry) {
@@ -441,6 +577,13 @@ function whenApiReady() {
 async function loadSavedResult() {
   if (!(await whenApiReady())) return;
   try {
+    const saved = JSON.parse(await window.sankore.async.preference("chart", "null"));
+    if (saved && saved.seats && typeof saved.seats === "object") placement = saved;
+  } catch (error) {
+    // unreadable placed names: an empty chart
+  }
+  if ((await window.sankore.async.preference("tab", "")) === "chartTab") showTab("chartTab");
+  try {
     const saved = JSON.parse(await window.sankore.async.preference("result", "null"));
     if (saved && Array.isArray(saved.items)) {
       lastResult = saved;
@@ -453,6 +596,393 @@ async function loadSavedResult() {
   }
 }
 
+// --- tabs ------------------------------------------------------------------
+
+function showTab(id) {
+  for (const tab of document.querySelectorAll(".tab")) tab.classList.toggle("active", tab.dataset.tab === id);
+  for (const page of document.querySelectorAll(".tabPage")) page.classList.toggle("active", page.id === id);
+  if (window.sankore) window.sankore.setPreference("tab", id);
+  if (id === "chartTab") showCharts();
+}
+
+// --- seating chart ---------------------------------------------------------
+
+let chart = SeatingChart.DEFAULT_CHART;   // the chart shown
+let placement = null;                     // { chart, seats: { number: name } } saved with the page
+
+function setChartStatus(text, isError = false) {
+  $("chartStatus").textContent = text;
+  $("chartStatus").className = isError ? "error" : "";
+}
+
+// the picture as large as the area allows, keeping its proportions
+function fitStage(area, stage, image) {
+  if (!image.naturalWidth || !area.clientWidth || !area.clientHeight) return;
+  const ratio = image.naturalWidth / image.naturalHeight;
+  let width = area.clientWidth;
+  let height = width / ratio;
+  if (height > area.clientHeight) {
+    height = area.clientHeight;
+    width = height * ratio;
+  }
+  stage.style.width = `${Math.floor(width)}px`;
+  stage.style.height = `${Math.floor(height)}px`;
+}
+
+// All names in one size, the largest with which every name fits its box on one line, clear of
+// the seat number printed in the corner. When that size would be too small to read, each name
+// takes its own size and may go on two lines.
+const SMALLEST_NAME = 9;
+
+function fitNames() {
+  const names = [...document.querySelectorAll("#chartSeats .seatName")];
+  const fits = name => name.scrollWidth <= name.clientWidth + 1
+                    && name.offsetHeight <= name.parentElement.clientHeight * 0.6;
+  const largest = name => Math.max(6, Math.min(name.parentElement.clientHeight * 0.26, name.parentElement.clientWidth * 0.26));
+
+  // the largest one-line size of a name, at most `limit`
+  const oneLineSize = (name, limit) => {
+    name.style.whiteSpace = "nowrap";
+    name.style.overflowWrap = "normal";
+    let size = limit;
+    name.style.fontSize = `${size}px`;
+    while (size > 6 && !fits(name)) {
+      size -= 0.5;
+      name.style.fontSize = `${size}px`;
+    }
+    return size;
+  };
+
+  if (!names.length) return;
+  const common = Math.min(...names.map(name => oneLineSize(name, largest(name))));
+
+  if (common >= SMALLEST_NAME) {
+    for (const name of names) name.style.fontSize = `${common}px`;
+    return;
+  }
+
+  for (const name of names) {
+    for (const [lines, breaking, smallest] of [["nowrap", "normal", SMALLEST_NAME], ["normal", "normal", 8], ["normal", "anywhere", 6]]) {
+      name.style.whiteSpace = lines;
+      name.style.overflowWrap = breaking;
+      let size = largest(name);
+      name.style.fontSize = `${size}px`;
+      while (size > smallest && !fits(name)) {
+        size -= 0.5;
+        name.style.fontSize = `${size}px`;
+      }
+      if (fits(name)) break;
+    }
+  }
+}
+
+function layoutChart() {
+  fitStage($("chartArea"), $("chartStage"), $("chartImage"));
+  fitNames();
+}
+
+function placeAt(element, box) {
+  element.style.left = `${box.x * 100}%`;
+  element.style.top = `${box.y * 100}%`;
+  element.style.width = `${box.w * 100}%`;
+  element.style.height = `${box.h * 100}%`;
+}
+
+async function showCharts(selected) {
+  const charts = await SeatingChart.all();
+  const choice = $("chartChoice");
+  const wanted = selected || (placement && placement.chart) || choice.value || await SeatingChart.chosen();
+  choice.innerHTML = "";
+
+  for (const entry of charts) {
+    const option = document.createElement("option");
+    option.value = entry.name;
+    option.textContent = `${entry.name} (${entry.seats.length} seats)`;
+    choice.appendChild(option);
+  }
+
+  chart = charts.find(entry => entry.name === wanted) || SeatingChart.DEFAULT_CHART;
+  choice.value = chart.name;
+  $("renumberChart").disabled = $("removeChart").disabled = Boolean(chart.builtIn);
+  await drawChart();
+}
+
+async function drawChart() {
+  const image = $("chartImage");
+  if (image.getAttribute("src") !== chart.image) {
+    image.src = chart.image;
+    await image.decode().catch(() => {});
+  }
+
+  const layer = $("chartSeats");
+  layer.innerHTML = "";
+  const seated = placement ? placement.seats : {};
+  const shown = ClassLists.shortNames(Object.values(seated));
+
+  for (const seat of chart.seats) {
+    const box = document.createElement("div");
+    box.className = "seatBox";
+    placeAt(box, seat);
+    if (seated[seat.n]) {
+      const name = document.createElement("span");
+      name.className = "seatName";
+      name.textContent = shown.get(seated[seat.n]);
+      box.appendChild(name);
+    }
+    layer.appendChild(box);
+  }
+
+  layoutChart();
+  showChartStatus();
+}
+
+function showChartStatus() {
+  if (!placement) {
+    setChartStatus(lastResult && lastResult.mode === "seats"
+      ? "Press Place names to put the last shuffle on the chart."
+      : "Shuffle with Seat numbers on the Seats & Groups tab, then press Place names.");
+    return;
+  }
+
+  const numbers = new Set(chart.seats.map(seat => seat.n));
+  const entries = Object.entries(placement.seats);
+  const shown = ClassLists.shortNames(entries.map(([, name]) => name));
+  const missing = entries.filter(([number]) => !numbers.has(Number(number)))
+                         .map(([number, name]) => `${shown.get(name)} (${number})`);
+  const placed = entries.length - missing.length;
+
+  if (missing.length) {
+    setChartStatus(`${placed} students placed. This chart has no seat for: ${missing.join(", ")}.`, true);
+  } else {
+    setChartStatus(`${placed} students placed.`);
+  }
+}
+
+function savePlacement() {
+  if (window.sankore) window.sankore.setPreference("chart", JSON.stringify(placement));
+}
+
+function placeNames() {
+  if (!lastResult || lastResult.mode !== "seats") {
+    setChartStatus("Shuffle with Seat numbers first, on the Seats & Groups tab.", true);
+    return;
+  }
+
+  placement = { chart: chart.name, seats: {} };
+  for (const item of lastResult.items) placement.seats[item.number] = item.name;
+  savePlacement();
+  drawChart();
+}
+
+function clearNames() {
+  placement = null;
+  savePlacement();
+  drawChart();
+}
+
+async function chooseChart() {
+  chart = await SeatingChart.find($("chartChoice").value);
+  await SeatingChart.setChosen(chart.name);
+  if (placement) {
+    placement.chart = chart.name;
+    savePlacement();
+  }
+  $("renumberChart").disabled = $("removeChart").disabled = Boolean(chart.builtIn);
+  await drawChart();
+}
+
+// a second click within a few seconds removes the chart
+let removeTimer = null;
+
+async function removeChart() {
+  const button = $("removeChart");
+  if (!removeTimer) {
+    button.textContent = "Click again to remove";
+    removeTimer = setTimeout(() => { button.textContent = "Remove"; removeTimer = null; }, 4000);
+    return;
+  }
+
+  clearTimeout(removeTimer);
+  removeTimer = null;
+  button.textContent = "Remove";
+  const name = chart.name;
+  if (!(await SeatingChart.remove(name))) {
+    setChartStatus("The chart could not be removed. Check that the CometBoard folder can be written.", true);
+    return;
+  }
+  await showCharts(SeatingChart.DEFAULT_CHART.name);
+  await chooseChart();
+}
+
+// --- chart editor: numbering the boxes of a picture -------------------------
+
+const editor = {
+  editing: null,   // name of the chart being renumbered, or null for a new chart
+  picture: null,   // the picture as data
+  boxes: [],       // the boxes found on the picture
+  seats: [],       // the numbered seats, in the order of their numbers
+};
+
+function setEditorStatus(text, isError = false) {
+  $("editorStatus").textContent = text;
+  $("editorStatus").className = isError ? "error" : "";
+}
+
+function openEditor(existing) {
+  editor.editing = existing ? existing.name : null;
+  editor.picture = null;
+  editor.boxes = [];
+  editor.seats = [];
+  $("editorTitle").textContent = existing ? `Renumber ${existing.name}` : "New seating chart";
+  $("chartName").value = existing ? existing.name : "";
+  $("editorImage").removeAttribute("src");
+  $("editorStage").style.width = $("editorStage").style.height = "0";
+  $("chartEditor").classList.add("open");
+  updateEditor();
+  if (existing) usePicture(existing.image);
+}
+
+function closeEditor() {
+  $("chartEditor").classList.remove("open");
+}
+
+async function usePicture(picture) {
+  try {
+    const image = await SeatingChart.loadImage(picture);
+    editor.boxes = SeatingChart.findBoxes(image);
+  } catch (error) {
+    setEditorStatus("This file could not be opened as a picture. Use a PNG or JPG file.", true);
+    return;
+  }
+
+  editor.picture = picture;
+  editor.seats = [];
+  $("editorImage").src = picture;
+  await $("editorImage").decode().catch(() => {});
+  fitStage($("editorArea"), $("editorStage"), $("editorImage"));
+  updateEditor();
+}
+
+async function onPictureChosen() {
+  const file = $("chartFile").files[0];
+  $("chartFile").value = "";
+  if (!file) return;
+
+  setEditorStatus("Opening the picture…");
+  try {
+    const picture = await SeatingChart.pictureFromFile(file);
+    if (!$("chartName").value.trim()) $("chartName").value = file.name.replace(/\.[^.]+$/, "");
+    await usePicture(picture);
+  } catch (error) {
+    setEditorStatus("This file could not be opened as a picture. Use a PNG or JPG file.", true);
+  }
+}
+
+function typicalBoxSize() {
+  if (!editor.boxes.length) return { w: 0.08, h: 0.1 };
+  const middle = list => list.slice().sort((a, b) => a - b)[Math.floor(list.length / 2)];
+  return { w: middle(editor.boxes.map(box => box.w)), h: middle(editor.boxes.map(box => box.h)) };
+}
+
+function round(value) {
+  return Math.round(value * 10000) / 10000;
+}
+
+function onEditorClick(event) {
+  if (!editor.picture) return;
+
+  const rect = $("editorStage").getBoundingClientRect();
+  const x = (event.clientX - rect.left) / rect.width;
+  const y = (event.clientY - rect.top) / rect.height;
+  const contains = box => x >= box.x && x <= box.x + box.w && y >= box.y && y <= box.y + box.h;
+
+  if (editor.seats.some(contains)) {
+    setEditorStatus(`That box already has a number. Click seat ${editor.seats.length + 1}.`, true);
+    return;
+  }
+
+  // a box found on the picture, else a box of the usual size around the click
+  let box = editor.boxes.find(contains);
+  if (!box) {
+    const size = typicalBoxSize();
+    box = {
+      x: Math.min(Math.max(0, x - size.w / 2), 1 - size.w),
+      y: Math.min(Math.max(0, y - size.h / 2), 1 - size.h),
+      w: size.w,
+      h: size.h,
+    };
+  }
+
+  editor.seats.push({ n: editor.seats.length + 1, x: round(box.x), y: round(box.y), w: round(box.w), h: round(box.h) });
+  updateEditor();
+}
+
+function updateEditor() {
+  const layer = $("editorSeats");
+  layer.innerHTML = "";
+
+  const numbered = box => editor.seats.some(seat => Math.abs(seat.x - box.x) < 0.001 && Math.abs(seat.y - box.y) < 0.001);
+  const waiting = editor.boxes.filter(box => !numbered(box));
+
+  for (const box of waiting) {
+    const outline = document.createElement("div");
+    outline.className = "found";
+    placeAt(outline, box);
+    layer.appendChild(outline);
+  }
+
+  for (const seat of editor.seats) {
+    const mark = document.createElement("div");
+    mark.className = "numbered";
+    placeAt(mark, seat);
+    const number = document.createElement("span");
+    number.textContent = seat.n;
+    mark.appendChild(number);
+    layer.appendChild(mark);
+  }
+
+  const next = editor.seats.length + 1;
+  if (!editor.picture) {
+    setEditorStatus("Choose a picture of the room with numbered boxes, e.g. a screenshot or a photo of the chart (PNG or JPG).");
+  } else if (!editor.boxes.length && !editor.seats.length) {
+    setEditorStatus("No boxes were found on this picture. Click the middle of seat 1: a box is added where you click.");
+  } else if (waiting.length) {
+    setEditorStatus(`${editor.boxes.length} boxes found (dashed). Click the box of seat ${next}, following the numbers of the picture.`);
+  } else {
+    setEditorStatus(`${editor.seats.length} seats numbered. Press Save chart, or click elsewhere to add seat ${next}.`);
+  }
+
+  $("editorSave").disabled = !editor.picture || !editor.seats.length;
+  $("editorUndo").disabled = $("editorRestart").disabled = !editor.seats.length;
+}
+
+async function saveChart() {
+  const name = $("chartName").value.trim();
+  if (!name) {
+    setEditorStatus("Give the chart a name.", true);
+    return;
+  }
+  if (name === SeatingChart.DEFAULT_CHART.name) {
+    setEditorStatus(`"${name}" is the name of the chart of CometBoard. Choose another name.`, true);
+    return;
+  }
+  const existing = (await SeatingChart.all()).some(entry => entry.name === name);
+  if (existing && name !== editor.editing) {
+    setEditorStatus(`There is already a chart called "${name}". Choose another name.`, true);
+    return;
+  }
+
+  if (!(await SeatingChart.save({ name, image: editor.picture, seats: editor.seats }))) {
+    setEditorStatus("The chart could not be saved. Check that the CometBoard folder can be written.", true);
+    return;
+  }
+  if (editor.editing && editor.editing !== name) await SeatingChart.remove(editor.editing);
+
+  closeEditor();
+  await showCharts(name);
+  await chooseChart();
+}
+
 // --- start -----------------------------------------------------------------
 
 $("loadNames").addEventListener("click", loadNames);
@@ -463,6 +993,28 @@ $("openSettings").addEventListener("click", async () => { await showClasses(); $
 $("closeSettings").addEventListener("click", () => $("settings").classList.remove("open"));
 $("saveClass").addEventListener("click", saveClass);
 $("clearForm").addEventListener("click", clearForm);
+
+for (const tab of document.querySelectorAll(".tab")) {
+  tab.addEventListener("click", () => showTab(tab.dataset.tab));
+}
+$("toChart").addEventListener("click", async () => { showTab("chartTab"); await showCharts(); placeNames(); });
+$("chartChoice").addEventListener("change", chooseChart);
+$("placeNames").addEventListener("click", placeNames);
+$("clearNames").addEventListener("click", clearNames);
+$("newChart").addEventListener("click", () => openEditor(null));
+$("renumberChart").addEventListener("click", () => openEditor(chart));
+$("removeChart").addEventListener("click", removeChart);
+$("choosePicture").addEventListener("click", () => $("chartFile").click());
+$("chartFile").addEventListener("change", onPictureChosen);
+$("editorStage").addEventListener("click", onEditorClick);
+$("editorUndo").addEventListener("click", () => { editor.seats.pop(); updateEditor(); });
+$("editorRestart").addEventListener("click", () => { editor.seats = []; updateEditor(); });
+$("editorCancel").addEventListener("click", closeEditor);
+$("editorSave").addEventListener("click", saveChart);
+
+new ResizeObserver(layoutChart).observe($("chartArea"));
+new ResizeObserver(fitResult).observe($("result"));
+new ResizeObserver(() => fitStage($("editorArea"), $("editorStage"), $("editorImage"))).observe($("editorArea"));
 
 showClasses();
 loadSavedResult();
