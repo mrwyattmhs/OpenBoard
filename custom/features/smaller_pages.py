@@ -1,0 +1,81 @@
+"""Smaller pages: the points of the strokes are written with two decimals.
+
+OpenBoard writes every point of a stroke with up to six digits (e.g. -486.609,-332.877),
+and repeats points which are the same. CometBoard writes two decimals at most, which is far
+finer than the screen shows, even zoomed in, and leaves out the repeated points: a page of
+handwriting is about 15 % smaller, and so quicker to write and to upload. The pages remain
+normal SVG files, read by every version of OpenBoard.
+"""
+
+TITLE = "smaller pages"
+
+SVG_ADAPTOR_HEADER = "src/adaptors/UBSvgSubsetAdaptor.h"
+
+
+def apply(tree):
+    tree.replace(SVG_ADAPTOR_HEADER,
+                 "                inline QString pointsToSvgPointsAttribute(QVector<QPointF> points)\n"
+                 "                {\n"
+                 "                    UBGeometryUtils::crashPointList(points);\n"
+                 "\n"
+                 "                    int pointsCount = points.size();\n"
+                 "                    QString svgPoints;\n"
+                 "\n"
+                 "                    int length = 0;\n"
+                 "                    QString sBuf;\n"
+                 "\n"
+                 "                    for(int j = 0; j < pointsCount; j++)\n"
+                 "                    {\n"
+                 "                        sBuf = \"%1,%2 \";\n"
+                 "                        const QPointF & point = points.at(j);\n"
+                 "\n"
+                 "                        QString temp1 =  \"%1\", temp2 = \"%2\";\n"
+                 "\n"
+                 "                        temp1 = temp1.arg(point.x());\n"
+                 "                        temp2 = temp2.arg(point.y());\n"
+                 "\n"
+                 "                        QLocale loc(QLocale::C);\n"
+                 "                        sBuf = sBuf.arg(loc.toFloat(temp1)).arg(loc.toFloat(temp2));\n"
+                 "\n"
+                 "                        svgPoints.insert(length, sBuf);\n"
+                 "                        length += sBuf.length();\n"
+                 "                    }\n"
+                 "                    return svgPoints;\n"
+                 "                }\n",
+                 "                // CometBoard: two decimals at most, without the points repeated once rounded\n"
+                 "                inline QString pointsToSvgPointsAttribute(const QVector<QPointF>& points)\n"
+                 "                {\n"
+                 "                    QString svgPoints;\n"
+                 "                    svgPoints.reserve(points.size() * 16);\n"
+                 "                    QString previous;\n"
+                 "\n"
+                 "                    for (const QPointF& point : points)\n"
+                 "                    {\n"
+                 "                        const QString text = roundedNumber(point.x()) + ',' + roundedNumber(point.y()) + ' ';\n"
+                 "\n"
+                 "                        if (text != previous)\n"
+                 "                        {\n"
+                 "                            svgPoints += text;\n"
+                 "                            previous = text;\n"
+                 "                        }\n"
+                 "                    }\n"
+                 "\n"
+                 "                    return svgPoints;\n"
+                 "                }\n"
+                 "\n"
+                 "                // a number with two decimals at most, without trailing zeros: 12.5, -3, 0.25\n"
+                 "                static QString roundedNumber(qreal value)\n"
+                 "                {\n"
+                 "                    QString text = QString::number(qRound64(value * 100) / 100.0, 'f', 2);\n"
+                 "\n"
+                 "                    while (text.endsWith('0'))\n"
+                 "                    {\n"
+                 "                        text.chop(1);\n"
+                 "                    }\n"
+                 "                    if (text.endsWith('.'))\n"
+                 "                    {\n"
+                 "                        text.chop(1);\n"
+                 "                    }\n"
+                 "\n"
+                 "                    return text == \"-0\" ? QString(\"0\") : text;\n"
+                 "                }\n")

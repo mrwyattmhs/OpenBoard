@@ -1,8 +1,12 @@
 target_sources(${PROJECT_NAME} PRIVATE
     UBClassStore.cpp
     UBClassStore.h
+    UBCompactImage.cpp
+    UBCompactImage.h
     UBCustomizeTab.cpp
     UBCustomizeTab.h
+    UBEraseAllPages.cpp
+    UBEraseAllPages.h
     UBLibraryApplication.cpp
     UBLibraryApplication.h
     UBMonitorChooser.cpp
