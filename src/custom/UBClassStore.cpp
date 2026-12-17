@@ -21,11 +21,16 @@
 
 #include "UBClassStore.h"
 
+#include <QBuffer>
+#include <QClipboard>
 #include <QCoreApplication>
+#include <QCryptographicHash>
 #include <QDebug>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QGuiApplication>
+#include <QImage>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QWebChannel>
@@ -34,6 +39,8 @@
 #include "core/UBSettings.h"
 
 static const char* const sChannelName = "cometboard";
+static const char* const sJpegDataUrl = "data:image/jpeg;base64,";
+static const int sLargestClipboardPicture = 800; // pixels, the applications make photos smaller still
 
 UBClassStore* UBClassStore::instance()
 {
@@ -136,4 +143,84 @@ bool UBClassStore::setValue(const QString& key, const QString& value)
 
     mValues = values;
     return true;
+}
+
+// one file per student and class, named from both, so that any name can be used
+QString UBClassStore::photoPath(const QString& className, const QString& student) const
+{
+    const QByteArray key = (className + '\n' + student).toUtf8();
+    const QString name = QCryptographicHash::hash(key, QCryptographicHash::Sha1).toHex();
+    return UBSettings::userDataDirectory() + "/cometboard/photos/" + name + ".jpg";
+}
+
+QString UBClassStore::photo(const QString& className, const QString& student) const
+{
+    QFile file(photoPath(className, student));
+
+    if (!file.open(QIODevice::ReadOnly))
+    {
+        return QString();
+    }
+
+    return sJpegDataUrl + QString::fromLatin1(file.readAll().toBase64());
+}
+
+bool UBClassStore::setPhoto(const QString& className, const QString& student, const QString& dataUrl)
+{
+    const QString path = photoPath(className, student);
+
+    if (dataUrl.isEmpty())
+    {
+        return !QFile::exists(path) || QFile::remove(path);
+    }
+
+    if (!dataUrl.startsWith(sJpegDataUrl))
+    {
+        return false;
+    }
+
+    const QByteArray data = QByteArray::fromBase64(dataUrl.mid(QString(sJpegDataUrl).length()).toLatin1());
+
+    // only a picture is written
+    if (QImage::fromData(data, "JPEG").isNull())
+    {
+        return false;
+    }
+
+    QDir().mkpath(QFileInfo(path).absolutePath());
+    QSaveFile file(path);
+
+    if (!file.open(QIODevice::WriteOnly) || file.write(data) < 0 || !file.commit())
+    {
+        qWarning() << "Photo could not be saved:" << path << file.errorString();
+        return false;
+    }
+
+    return true;
+}
+
+QString UBClassStore::clipboardPicture() const
+{
+    QImage picture = QGuiApplication::clipboard()->image();
+
+    if (picture.isNull())
+    {
+        return QString();
+    }
+
+    if (qMax(picture.width(), picture.height()) > sLargestClipboardPicture)
+    {
+        picture = picture.scaled(sLargestClipboardPicture, sLargestClipboardPicture, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+    }
+
+    QByteArray data;
+    QBuffer buffer(&data);
+    buffer.open(QIODevice::WriteOnly);
+
+    if (!picture.save(&buffer, "PNG"))
+    {
+        return QString();
+    }
+
+    return "data:image/png;base64," + QString::fromLatin1(data.toBase64());
 }

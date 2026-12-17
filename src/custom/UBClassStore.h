@@ -34,6 +34,9 @@ class QWebEnginePage;
  * "cometboard" instead. The values are texts (JSON written by the applications) kept in
  * cometboard/classes.json of the data directory, so that they follow the documents,
  * e.g. in a Google Drive folder.
+ *
+ * The photos of the students are kept apart, one small JPEG file each in cometboard/photos,
+ * so that the classes stay quick to read and write.
  */
 class UBClassStore : public QObject
 {
@@ -51,10 +54,20 @@ public:
     /** Saves the value under the key, or removes the key for an empty value. Returns false when it could not be written. */
     Q_INVOKABLE bool setValue(const QString& key, const QString& value);
 
+    /** The photo of a student of a class as a data URL, or an empty text. */
+    Q_INVOKABLE QString photo(const QString& className, const QString& student) const;
+
+    /** Saves the photo, a data URL of a JPEG picture, or removes it for an empty text. Returns false when it could not be written. */
+    Q_INVOKABLE bool setPhoto(const QString& className, const QString& student, const QString& dataUrl);
+
+    /** The picture copied to the clipboard as a PNG data URL, or an empty text. */
+    Q_INVOKABLE QString clipboardPicture() const;
+
 private:
     explicit UBClassStore(QObject* parent);
 
     QString filePath() const;
+    QString photoPath(const QString& className, const QString& student) const;
     void load();
 
     QJsonObject mValues;

@@ -4,20 +4,25 @@
 
 #define ProjectRoot GetEnv('PROJECT_ROOT')
 #define ThirdParty GetEnv('THIRD_PARTY_ROOT')
+; The version of CometBoard, raised by 0.1 with each release (1.1 was the build of 2026-12-17).
+; APP_VERSION, the OpenBoard version and build number, stays in the details of the program.
+#define CometBoardVersion "1.2"
 #define AppVer GetEnv('APP_VERSION')
 
 [Setup]
 AppId={{FB94A510-35E0-4BD4-A1A6-2596E2FB0BA9}
 AppName=CometBoard
-AppVersion={#AppVer}
-AppVerName=CometBoard {#AppVer}
+AppVersion={#CometBoardVersion}
+AppVerName=CometBoard {#CometBoardVersion}
+VersionInfoVersion={#CometBoardVersion}
+VersionInfoProductTextVersion={#CometBoardVersion} ({#AppVer})
 UninstallDisplayName=CometBoard
 AppPublisher=CometBoard (based on OpenBoard)
 DefaultDirName={autopf}\CometBoard
 DefaultGroupName=CometBoard
 DisableProgramGroupPage=yes
 OutputDir={#ProjectRoot}\install
-OutputBaseFilename=CometBoard-Setup-{#AppVer}
+OutputBaseFilename=CometBoard-Setup-{#CometBoardVersion}
 SetupIconFile={#ProjectRoot}\resources\win\OpenBoard.ico
 UninstallDisplayIcon={app}\OpenBoard.exe
 Compression=lzma2
