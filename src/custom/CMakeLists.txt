@@ -13,6 +13,8 @@ target_sources(${PROJECT_NAME} PRIVATE
     UBMonitorChooser.h
     UBMonitorSpan.cpp
     UBMonitorSpan.h
+    UBPagePicture.cpp
+    UBPagePicture.h
     UBStudentPicker.cpp
     UBStudentPicker.h
     UBTheme.cpp
