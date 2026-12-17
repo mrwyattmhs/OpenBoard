@@ -75,6 +75,11 @@ const ClassLists = (() => {
     return setValue(key, JSON.stringify(data));
   }
 
+  // removes what was saved under the key
+  function forget(key) {
+    return setValue(key, "");
+  }
+
   // --- classes ---------------------------------------------------------------
 
   // [{ name, link, names, column }]: link or names, column of the names in the sheet
@@ -162,9 +167,20 @@ const ClassLists = (() => {
     return new Map(names.map((name, i) => [name, label(parts[i], letters[i])]));
   }
 
+  // the names as written on a seating chart: "Ava, M", with more letters when two are the same
+  function chartNames(names) {
+    const short = shortNames(names);
+
+    return new Map(names.map(name => {
+      const text = short.get(name);
+      const space = text.lastIndexOf(" ");
+      return [name, space < 0 ? text : `${text.slice(0, space)}, ${text.slice(space + 1).replace(/\.$/, "")}`];
+    }));
+  }
+
   // --- photos of the students ------------------------------------------------
 
-  const PHOTO_SIZE = 240;      // pixels, the largest side of a photo
+  const PHOTO_SIZE = 480;      // pixels, the largest side of a photo: enough to print it
   const photos = new Map();    // photos already read, by class and student
 
   const photoKey = (className, name) => `${className}\n${name}`;
@@ -325,8 +341,8 @@ const ClassLists = (() => {
   }
 
   return {
-    all, find, save, remove, move, lastClass, setLastClass, readJson, writeJson,
+    all, find, save, remove, move, lastClass, setLastClass, readJson, writeJson, forget,
     photo, setPhoto, photoFrom, clipboardPhoto,
-    namesFromText, shortNames, isSheetLink, readSheet, hasHeader, guessNameColumn, namesInColumn, loadNames,
+    namesFromText, shortNames, chartNames, isSheetLink, readSheet, hasHeader, guessNameColumn, namesInColumn, loadNames,
   };
 })();
