@@ -2,7 +2,8 @@
 <!--
   Random Seats of CometBoard: gives every student of a class a random seat number
   (1 to class size) or random groups of 2, 3 or 4, and puts the seat numbers on a seating
-  chart: a picture of the room with numbered boxes (chart.js).
+  chart: a picture of the room with numbered boxes (chart.js). Charts are made in the chart
+  builder, by adding seats and dragging them in place, or from a picture of the room.
 
   The classes come from Google Sheets published as CSV, or from names typed or pasted by the
   teacher, and are kept by CometBoard (classes.js), as are the seating charts. The last result
@@ -14,6 +15,7 @@
 <title>Random Seats</title>
 <script src="classes.js"></script>
 <script src="chart.js"></script>
+<script src="builder.js"></script>
 <style>
   :root {
     --text: #2b2b2b;
@@ -113,12 +115,31 @@
     background: rgba(63, 143, 47, 0.25); border: 2px solid var(--accent); border-radius: 3px;
   }
   .numbered span { background: var(--accent); color: #fff; font-weight: 700; border-radius: 999px; padding: 1px 7px; font-size: 14px; }
+
+  /* chart builder */
+  #builderStatus { font-size: 13px; color: var(--muted); min-height: 1.2em; }
+  #builderStatus.error { color: var(--error); }
+  #builderStage {
+    touch-action: none;
+    background-image: linear-gradient(#edf2ea 1px, transparent 1px), linear-gradient(90deg, #edf2ea 1px, transparent 1px);
+    background-size: 5% 5%;
+  }
+  .builtSeat {
+    position: absolute; background: #fff; border: 2px solid #333; border-radius: 3px;
+    cursor: grab; touch-action: none; user-select: none;
+  }
+  .builtSeat span { position: absolute; left: 5px; top: 2px; font-size: 13px; }
+  .builtSeat.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(63, 143, 47, 0.35); }
+  #builderName { width: 9em; }
+  .sizeLabel { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
+  .sizeLabel input { width: 90px; }
 </style>
 </head>
 <body>
   <div class="tabs">
     <button class="tab active" data-tab="seatsTab">Seats &amp; Groups</button>
     <button class="tab" data-tab="chartTab">Seating Chart</button>
+    <button class="tab" data-tab="builderTab">Chart Builder</button>
   </div>
 
   <section id="seatsTab" class="tabPage active">
@@ -151,13 +172,29 @@
       <button id="placeNames" class="primary">Place names</button>
       <button id="clearNames">Clear names</button>
       <span class="spacer"></span>
-      <button id="newChart">New chart…</button>
-      <button id="renumberChart">Renumber</button>
+      <button id="newChart" title="A chart from a picture of the room with numbered boxes">From picture…</button>
+      <button id="editChart">Edit</button>
       <button id="removeChart">Remove</button>
     </div>
     <div id="chartStatus"></div>
     <div id="chartArea" class="stageArea">
       <div id="chartStage" class="stage"><img id="chartImage" alt="Seating chart"><div id="chartSeats" class="layer"></div></div>
+    </div>
+  </section>
+
+  <section id="builderTab" class="tabPage">
+    <div class="bar">
+      <select id="builderStart" aria-label="Start from"></select>
+      <input id="builderName" placeholder="Chart name" aria-label="Chart name">
+      <label class="sizeLabel">Seat size <input type="range" id="seatSize" min="4" max="14" step="0.5" value="8"></label>
+      <span class="spacer"></span>
+      <button id="addSeat" class="primary">Add seat</button>
+      <button id="removeSeat" disabled>Remove seat</button>
+      <button id="saveBuilt" class="primary" disabled>Save chart</button>
+    </div>
+    <div id="builderStatus"></div>
+    <div id="builderArea" class="stageArea">
+      <div id="builderStage" class="stage"><div id="builderSeats" class="layer"></div></div>
     </div>
   </section>
 
@@ -603,6 +640,7 @@ function showTab(id) {
   for (const page of document.querySelectorAll(".tabPage")) page.classList.toggle("active", page.id === id);
   if (window.sankore) window.sankore.setPreference("tab", id);
   if (id === "chartTab") showCharts();
+  if (id === "builderTab") showBuilderCharts();
 }
 
 // --- seating chart ---------------------------------------------------------
@@ -617,8 +655,13 @@ function setChartStatus(text, isError = false) {
 
 // the picture as large as the area allows, keeping its proportions
 function fitStage(area, stage, image) {
-  if (!image.naturalWidth || !area.clientWidth || !area.clientHeight) return;
-  const ratio = image.naturalWidth / image.naturalHeight;
+  if (!image.naturalWidth) return;
+  fitRatio(area, stage, image.naturalWidth / image.naturalHeight);
+}
+
+// the stage as large as the area allows, with the proportions width / height = ratio
+function fitRatio(area, stage, ratio) {
+  if (!area.clientWidth || !area.clientHeight) return;
   let width = area.clientWidth;
   let height = width / ratio;
   if (height > area.clientHeight) {
@@ -688,10 +731,18 @@ function placeAt(element, box) {
   element.style.height = `${box.h * 100}%`;
 }
 
+// the latest request to show the charts: an earlier one still waiting for the charts is dropped,
+// e.g. the one of a tab change, when the chart just saved is to be shown
+let chartsRequest = 0;
+
 async function showCharts(selected) {
+  const request = ++chartsRequest;
   const charts = await SeatingChart.all();
+  const lastChosen = await SeatingChart.chosen();
+  if (request !== chartsRequest) return;
+
   const choice = $("chartChoice");
-  const wanted = selected || (placement && placement.chart) || choice.value || await SeatingChart.chosen();
+  const wanted = selected || (placement && placement.chart) || choice.value || lastChosen;
   choice.innerHTML = "";
 
   for (const entry of charts) {
@@ -703,7 +754,7 @@ async function showCharts(selected) {
 
   chart = charts.find(entry => entry.name === wanted) || SeatingChart.DEFAULT_CHART;
   choice.value = chart.name;
-  $("renumberChart").disabled = $("removeChart").disabled = Boolean(chart.builtIn);
+  $("editChart").disabled = $("removeChart").disabled = Boolean(chart.builtIn);
   await drawChart();
 }
 
@@ -787,7 +838,7 @@ async function chooseChart() {
     placement.chart = chart.name;
     savePlacement();
   }
-  $("renumberChart").disabled = $("removeChart").disabled = Boolean(chart.builtIn);
+  $("editChart").disabled = $("removeChart").disabled = Boolean(chart.builtIn);
   await drawChart();
 }
 
@@ -962,8 +1013,8 @@ async function saveChart() {
     setEditorStatus("Give the chart a name.", true);
     return;
   }
-  if (name === SeatingChart.DEFAULT_CHART.name) {
-    setEditorStatus(`"${name}" is the name of the chart of CometBoard. Choose another name.`, true);
+  if (SeatingChart.isBuiltInName(name)) {
+    setEditorStatus(`"${name}" is the name of a chart of CometBoard. Choose another name.`, true);
     return;
   }
   const existing = (await SeatingChart.all()).some(entry => entry.name === name);
@@ -1002,7 +1053,7 @@ $("chartChoice").addEventListener("change", chooseChart);
 $("placeNames").addEventListener("click", placeNames);
 $("clearNames").addEventListener("click", clearNames);
 $("newChart").addEventListener("click", () => openEditor(null));
-$("renumberChart").addEventListener("click", () => openEditor(chart));
+$("editChart").addEventListener("click", () => chart.built ? openBuilder(chart) : openEditor(chart));
 $("removeChart").addEventListener("click", removeChart);
 $("choosePicture").addEventListener("click", () => $("chartFile").click());
 $("chartFile").addEventListener("change", onPictureChosen);
@@ -1012,7 +1063,18 @@ $("editorRestart").addEventListener("click", () => { editor.seats = []; updateEd
 $("editorCancel").addEventListener("click", closeEditor);
 $("editorSave").addEventListener("click", saveChart);
 
+$("builderStart").addEventListener("change", onBuilderStart);
+$("addSeat").addEventListener("click", addSeat);
+$("removeSeat").addEventListener("click", removeSeat);
+$("seatSize").addEventListener("input", resizeSeats);
+$("saveBuilt").addEventListener("click", saveBuilt);
+$("builderStage").addEventListener("pointermove", moveDrag);
+$("builderStage").addEventListener("pointerup", endDrag);
+$("builderStage").addEventListener("pointercancel", endDrag);
+$("builderStage").addEventListener("pointerdown", onBuilderBackground);
+
 new ResizeObserver(layoutChart).observe($("chartArea"));
+new ResizeObserver(layoutBuilder).observe($("builderArea"));
 new ResizeObserver(fitResult).observe($("result"));
 new ResizeObserver(() => fitStage($("editorArea"), $("editorStage"), $("editorImage"))).observe($("editorArea"));
 
