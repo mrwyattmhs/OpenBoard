@@ -3,7 +3,8 @@
   Random Seats of CometBoard: gives every student of a class a random seat number
   (1 to class size) or random groups of 2, 3 or 4, and puts the seat numbers on a seating
   chart: a picture of the room with numbered boxes (chart.js). Charts are made in the chart
-  builder, by adding seats and dragging them in place, or from a picture of the room.
+  builder, by adding seats and dragging them in place, or from a picture of the room. The
+  students may have photos (photos.js), shown on the chart above their names.
 
   The classes come from Google Sheets published as CSV, or from names typed or pasted by the
   teacher, and are kept by CometBoard (classes.js), as are the seating charts. The last result
@@ -16,124 +17,8 @@
 <script src="classes.js"></script>
 <script src="chart.js"></script>
 <script src="builder.js"></script>
-<style>
-  :root {
-    --text: #2b2b2b;
-    --muted: #6b6b6b;
-    --panel: #f4f8f1;
-    --card: #ffffff;
-    --border: #9fbf92;
-    --accent: #3f8f2f;
-    --error: #b3261e;
-  }
-  * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; font-family: "Segoe UI", Arial, sans-serif; color: var(--text); }
-  body {
-    background: var(--panel);
-    border: 2px solid var(--border);
-    border-radius: 14px;
-    display: flex;
-    flex-direction: column;
-    padding: 10px 12px;
-    gap: 8px;
-  }
-  button, select, input, textarea { font: inherit; }
-  button {
-    border: none; border-radius: 7px; padding: 6px 12px; cursor: pointer;
-    background: #dfe9da; color: var(--text);
-  }
-  button.primary { background: var(--accent); color: #fff; font-weight: 600; }
-  button:disabled { opacity: 0.45; cursor: default; }
-  select, input, textarea { border: 1px solid var(--border); border-radius: 6px; padding: 5px 7px; background: #fff; }
-
-  .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .bar .spacer { flex: 1; }
-  .modes label { margin-right: 6px; white-space: nowrap; }
-  #status { font-size: 13px; color: var(--muted); min-height: 1.2em; }
-  #status.error, #formStatus.error { color: var(--error); }
-
-  /* sizes in em: the text size of #result is chosen so that everyone fits the window */
-  #result { flex: 1; min-height: 0; overflow: auto; display: grid; gap: 0.45em; align-content: start; font-size: 18px; }
-  #result.seats { grid-template-columns: repeat(auto-fill, minmax(8.5em, 1fr)); }
-  #result.groups { grid-template-columns: repeat(auto-fill, minmax(9.5em, 1fr)); }
-  .seat, .group { background: var(--card); border: 1px solid #d7e4d1; border-radius: 0.5em; padding: 0.35em 0.55em; min-width: 0; }
-  .seat { display: flex; gap: 0.55em; align-items: baseline; }
-  .seat .number { font-weight: 700; color: var(--accent); min-width: 2ch; text-align: right; }
-  .seat span:last-child, .group div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .group h3 { margin: 0 0 0.2em; font-size: 0.9em; color: var(--accent); }
-  .group div { font-size: 0.95em; line-height: 1.3; }
-  .empty { color: var(--muted); font-size: 15px; padding: 20px; text-align: center; grid-column: 1 / -1; }
-
-  #settings {
-    position: absolute; inset: 8px; background: var(--panel); border: 2px solid var(--border);
-    border-radius: 12px; padding: 12px; overflow: auto; display: none;
-  }
-  #settings.open { display: block; }
-  #settings h2 { margin: 0 0 8px; font-size: 18px; }
-  #settings h3 { margin: 14px 0 6px; font-size: 15px; }
-  #settings p { margin: 4px 0; font-size: 13px; color: var(--muted); }
-  .classRow { display: flex; gap: 6px; align-items: center; margin-bottom: 5px; }
-  .classRow .name { font-weight: 600; min-width: 120px; }
-  .classRow .move { padding: 4px 8px; }
-  .classRow .source { flex: 1; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .form { display: grid; grid-template-columns: auto 1fr; gap: 6px 8px; align-items: start; }
-  .form label { padding-top: 6px; }
-  textarea { width: 100%; height: 120px; resize: vertical; }
-  #formStatus { font-size: 13px; min-height: 1.2em; margin: 6px 0; }
-
-  /* tabs */
-  .tabs { display: flex; gap: 4px; border-bottom: 2px solid var(--border); }
-  .tab { border-radius: 8px 8px 0 0; padding: 6px 16px; background: transparent; color: var(--muted); }
-  .tab.active { background: var(--border); color: #fff; font-weight: 600; }
-  .tabPage { display: none; flex: 1; min-height: 0; flex-direction: column; gap: 8px; }
-  .tabPage.active { display: flex; }
-
-  /* seating chart */
-  #chartStatus, #editorStatus { font-size: 13px; color: var(--muted); min-height: 1.2em; }
-  #chartStatus.error, #editorStatus.error { color: var(--error); }
-  .stageArea { flex: 1; min-height: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  .stage { position: relative; background: #fff; border-radius: 6px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
-  .stage img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
-  .stage .layer { position: absolute; inset: 0; }
-  .seatBox { position: absolute; display: flex; align-items: center; justify-content: center; }
-  .seatName {
-    display: block; max-width: 96%; margin-top: 10%; padding: 1px 2px; border-radius: 5px; text-align: center; line-height: 1.1;
-    background: rgba(255, 255, 255, 0.85); color: #1f4f16; font-weight: 700; overflow-wrap: normal;
-  }
-
-  /* chart editor */
-  #chartEditor {
-    position: absolute; inset: 8px; background: var(--panel); border: 2px solid var(--border);
-    border-radius: 12px; padding: 12px; display: none; flex-direction: column; gap: 8px;
-  }
-  #chartEditor.open { display: flex; }
-  #chartEditor h2 { margin: 0; font-size: 18px; }
-  #editorStage { cursor: crosshair; }
-  .found { position: absolute; border: 2px dashed rgba(63, 143, 47, 0.55); border-radius: 3px; }
-  .numbered {
-    position: absolute; display: flex; align-items: center; justify-content: center;
-    background: rgba(63, 143, 47, 0.25); border: 2px solid var(--accent); border-radius: 3px;
-  }
-  .numbered span { background: var(--accent); color: #fff; font-weight: 700; border-radius: 999px; padding: 1px 7px; font-size: 14px; }
-
-  /* chart builder */
-  #builderStatus { font-size: 13px; color: var(--muted); min-height: 1.2em; }
-  #builderStatus.error { color: var(--error); }
-  #builderStage {
-    touch-action: none;
-    background-image: linear-gradient(#edf2ea 1px, transparent 1px), linear-gradient(90deg, #edf2ea 1px, transparent 1px);
-    background-size: 5% 5%;
-  }
-  .builtSeat {
-    position: absolute; background: #fff; border: 2px solid #333; border-radius: 3px;
-    cursor: grab; touch-action: none; user-select: none;
-  }
-  .builtSeat span { position: absolute; left: 5px; top: 2px; font-size: 13px; }
-  .builtSeat.selected { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(63, 143, 47, 0.35); }
-  #builderName { width: 9em; }
-  .sizeLabel { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); }
-  .sizeLabel input { width: 90px; }
-</style>
+<script src="photos.js"></script>
+<link rel="stylesheet" href="style.css">
 </head>
 <body>
   <div class="tabs">
@@ -146,6 +31,7 @@
   <div class="bar">
     <select id="classChoice" aria-label="Class"></select>
     <button id="loadNames">Load names</button>
+    <button id="openPhotos" title="The photos of the students, shown on the seating chart">Photos…</button>
     <select id="columnChoice" aria-label="Names column" hidden></select>
     <span class="spacer"></span>
     <button id="toChart" disabled title="Put the names in the boxes of the same numbers">Place on chart</button>
@@ -219,6 +105,13 @@
     </div>
   </div>
 
+  <div id="photos">
+    <div class="bar"><h2 id="photosTitle">Photos</h2><span class="spacer"></span><button id="closePhotos" class="primary">Done</button></div>
+    <div id="photosStatus"></div>
+    <div id="photoList"></div>
+    <input type="file" id="photoFile" accept="image/png,image/jpeg,image/gif,image/bmp,image/webp" hidden>
+  </div>
+
   <div id="settings">
     <div class="bar"><h2>Classes</h2><span class="spacer"></span><button id="closeSettings" class="primary">Done</button></div>
     <div id="classList"></div>
@@ -242,7 +135,7 @@
 
 let rows = [];           // rows of the loaded sheet, when the class has a link
 let students = [];       // names of the loaded class
-let lastResult = null;   // { mode, items } shown and saved with the page
+let lastResult = null;   // { mode, items, className } shown and saved with the page
 
 function $(id) { return document.getElementById(id); }
 
@@ -373,8 +266,10 @@ function shuffle() {
   const mode = document.querySelector("input[name=mode]:checked").value;
   const order = shuffled(students);
 
+  const className = $("classChoice").value;
+
   if (mode === "seats") {
-    lastResult = { mode, items: order.map((name, i) => ({ number: i + 1, name })) };
+    lastResult = { mode, className, items: order.map((name, i) => ({ number: i + 1, name })) };
   } else {
     const groups = [];
     let next = 0;
@@ -382,7 +277,7 @@ function shuffle() {
       groups.push(order.slice(next, next + size));
       next += size;
     }
-    lastResult = { mode, items: groups };
+    lastResult = { mode, className, items: groups };
   }
 
   showResult();
@@ -646,7 +541,7 @@ function showTab(id) {
 // --- seating chart ---------------------------------------------------------
 
 let chart = SeatingChart.DEFAULT_CHART;   // the chart shown
-let placement = null;                     // { chart, seats: { number: name } } saved with the page
+let placement = null;                     // { chart, className, seats: { number: name } } saved with the page
 
 function setChartStatus(text, isError = false) {
   $("chartStatus").textContent = text;
@@ -673,15 +568,20 @@ function fitRatio(area, stage, ratio) {
 }
 
 // All names in one size, the largest with which every name fits its box on one line, clear of
-// the seat number printed in the corner. When that size would be too small to read, each name
-// takes its own size and may go on two lines.
+// the seat number printed in the corner, and under the photo when the student has one. When that
+// size would be too small to read, each name takes its own size and may go on two lines.
 const SMALLEST_NAME = 9;
 
 function fitNames() {
   const names = [...document.querySelectorAll("#chartSeats .seatName")];
+  const withPhoto = name => name.parentElement.classList.contains("withPhoto");
   const fits = name => name.scrollWidth <= name.clientWidth + 1
-                    && name.offsetHeight <= name.parentElement.clientHeight * 0.6;
-  const largest = name => Math.max(6, Math.min(name.parentElement.clientHeight * 0.26, name.parentElement.clientWidth * 0.26));
+                    && name.offsetHeight <= name.parentElement.clientHeight * (withPhoto(name) ? 0.22 : 0.6);
+  const largest = name => {
+    const box = name.parentElement;
+    return withPhoto(name) ? Math.max(6, Math.min(box.clientHeight * 0.17, box.clientWidth * 0.2))
+                           : Math.max(6, Math.min(box.clientHeight * 0.26, box.clientWidth * 0.26));
+  };
 
   // the largest one-line size of a name, at most `limit`
   const oneLineSize = (name, limit) => {
@@ -765,16 +665,26 @@ async function drawChart() {
     await image.decode().catch(() => {});
   }
 
-  const layer = $("chartSeats");
-  layer.innerHTML = "";
   const seated = placement ? placement.seats : {};
   const shown = ClassLists.shortNames(Object.values(seated));
+  const pictures = await seatPhotos(seated);
+  const layer = $("chartSeats");
+  layer.innerHTML = "";
 
   for (const seat of chart.seats) {
     const box = document.createElement("div");
     box.className = "seatBox";
     placeAt(box, seat);
     if (seated[seat.n]) {
+      const picture = pictures.get(seated[seat.n]);
+      if (picture) {
+        box.classList.add("withPhoto");
+        const image = document.createElement("img");
+        image.className = "seatPhoto";
+        image.src = picture;
+        image.alt = "";
+        box.appendChild(image);
+      }
       const name = document.createElement("span");
       name.className = "seatName";
       name.textContent = shown.get(seated[seat.n]);
@@ -785,6 +695,17 @@ async function drawChart() {
 
   layoutChart();
   showChartStatus();
+}
+
+// the photos of the students seated, by name, when their class is known
+async function seatPhotos(seated) {
+  const pictures = new Map();
+  if (!placement || !placement.className) return pictures;
+
+  const names = Object.values(seated);
+  const found = await Promise.all(names.map(name => ClassLists.photo(placement.className, name)));
+  names.forEach((name, i) => { if (found[i]) pictures.set(name, found[i]); });
+  return pictures;
 }
 
 function showChartStatus() {
@@ -819,7 +740,7 @@ function placeNames() {
     return;
   }
 
-  placement = { chart: chart.name, seats: {} };
+  placement = { chart: chart.name, className: lastResult.className, seats: {} };
   for (const item of lastResult.items) placement.seats[item.number] = item.name;
   savePlacement();
   drawChart();
@@ -1078,6 +999,7 @@ new ResizeObserver(layoutBuilder).observe($("builderArea"));
 new ResizeObserver(fitResult).observe($("result"));
 new ResizeObserver(() => fitStage($("editorArea"), $("editorStage"), $("editorImage"))).observe($("editorArea"));
 
+setUpPhotos();
 showClasses();
 loadSavedResult();
 </script>
