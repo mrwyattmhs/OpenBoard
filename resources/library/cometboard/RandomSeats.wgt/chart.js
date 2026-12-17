@@ -52,6 +52,7 @@ const SeatingChart = (() => {
     { n: 30, x: 0.8987, y: 0.5130, w: 0.0879, h: 0.1333 },
   ];
 
+
   // the seats of the classroom in rows of single desks
   const ROWS_SEATS = [
     { n: 1, x: 0.0430, y: 0.0599, w: 0.0937, h: 0.1231 },
@@ -84,16 +85,16 @@ const SeatingChart = (() => {
     { n: 28, x: 0.5759, y: 0.4908, w: 0.0937, h: 0.1248 },
     { n: 29, x: 0.7823, y: 0.2097, w: 0.0937, h: 0.1248 },
     { n: 30, x: 0.8848, y: 0.2097, w: 0.0937, h: 0.1248 },
-    { n: 31, x: 0.7797, y: 0.3444, w: 0.0937, h: 0.1231 },
-    { n: 32, x: 0.8835, y: 0.3461, w: 0.0937, h: 0.1248 },
   ];
 
   // the size of the drawing of a chart from its seats, unless the chart gives its own
   const DRAWING_WIDTH = 800;
   const DRAWING_HEIGHT = 600;
 
-  // A picture drawn from seats: thin lines around each seat, the number of each seat in its
-  // corner, and with `tables`, thick lines around each group of desks (seats touching each other).
+  // A picture drawn from seats: thin lines around each seat and, with `tables`, thick lines
+  // around each group of desks (seats touching each other). The seat numbers are not drawn:
+  // Random Seats writes them in the empty seats and in the name of a student seated, so that
+  // the photo of a student can take the whole box.
   function drawnPicture(seats, width, height, tables) {
     const boxes = seats.map(seat => ({
       n: seat.n, x: seat.x * width, y: seat.y * height, w: seat.w * width, h: seat.h * height,
@@ -121,15 +122,10 @@ const SeatingChart = (() => {
       `<rect x="${(box.x - margin).toFixed(1)}" y="${(box.y - margin).toFixed(1)}" ` +
       `width="${(box.w + 2 * margin).toFixed(1)}" height="${(box.h + 2 * margin).toFixed(1)}" ` +
       `fill="none" stroke="#000" stroke-width="${line}"/>`;
-    const number = box =>
-      `<text x="${(box.x + 6).toFixed(1)}" y="${(box.y + 18).toFixed(1)}" ` +
-      `font-family="Arial, sans-serif" font-size="14">${box.n}</text>`;
-
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
       `viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#fff"/>` +
       boxes.map(box => rectangle(box, 2, 1)).join("") +
-      (tables ? groups.map(group => rectangle(group, 4, 2)).join("") : "") +
-      boxes.map(number).join("") + "</svg>";
+      (tables ? groups.map(group => rectangle(group, 4, 2)).join("") : "") + "</svg>";
 
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
