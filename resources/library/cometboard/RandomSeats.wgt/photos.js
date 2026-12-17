@@ -4,7 +4,7 @@
  * leaves it the key), dropped as a file or chosen as a file. The photos are shown on the
  * seating chart and by Random Student. They are kept by CometBoard (classes.js).
  *
- * It uses the page of Random Seats (index.html): $, chosenClass, setStatus and drawChart.
+ * It uses the page of Random Seats: $, chosenClass, namesOfClass, setStatus and drawChart.
  */
 "use strict";
 
@@ -26,14 +26,7 @@ async function openPhotos() {
     return;
   }
 
-  let names = entry.names || [];
-  if (!names.length && entry.link) {
-    try {
-      names = await ClassLists.loadNames(entry);
-    } catch (error) {
-      names = [];
-    }
-  }
+  const names = await namesOfClass(entry);
   if (!names.length) {
     setStatus(`Load the names of ${entry.name} first.`, true);
     return;
