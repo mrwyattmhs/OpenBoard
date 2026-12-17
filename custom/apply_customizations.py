@@ -23,6 +23,7 @@ from features import (  # noqa: E402
     erase_all_pages,
     faster_drawing,
     fewer_writes,
+    file_dialog_in_front,
     library,
     monitor_chooser,
     monitors,
@@ -50,6 +51,7 @@ FEATURES = [
     smaller_pages,
     compact_images,
     erase_all_pages,
+    file_dialog_in_front,
     branding,
     default_settings,
 ]
