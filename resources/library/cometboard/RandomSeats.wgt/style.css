@@ -77,12 +77,20 @@ textarea { width: 100%; height: 120px; resize: vertical; }
 .stage { position: relative; background: #fff; border-radius: 6px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15); }
 .stage > img { display: block; width: 100%; height: 100%; user-select: none; -webkit-user-drag: none; }
 .stage .layer { position: absolute; inset: 0; }
-.seatBox { position: absolute; display: flex; align-items: center; justify-content: center; }
+.seatBox { position: absolute; display: flex; align-items: center; justify-content: center; touch-action: none; }
+.seatBox.taken { cursor: grab; }
+.seatBox.moving { opacity: 0.25; }
+.seatBox.dropHere { outline: 3px solid var(--accent); outline-offset: -3px; border-radius: 4px; background: rgba(63, 143, 47, 0.12); }
+.seatBox.ghost { pointer-events: none; opacity: 0.9; filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35)); z-index: 2; }
+/* the whole box, above the name: the seat number is written in the name */
 .seatPhoto {
-  position: absolute; left: 14%; top: 20%; width: 72%; height: 54%;
+  position: absolute; left: 50%; transform: translateX(-50%); top: 4%;
+  height: 78%; aspect-ratio: 1; max-width: 96%;
   object-fit: cover; object-position: center 30%; border-radius: 4px;
 }
-.seatBox.withPhoto .seatName { position: absolute; bottom: 3%; left: 0; right: 0; margin: 0 auto; width: fit-content; }
+/* the number of a seat nobody sits in */
+.seatNumber { color: #555; font-weight: 600; }
+.seatBox.withPhoto .seatName { position: absolute; bottom: 2%; left: 0; right: 0; margin: 0 auto; width: fit-content; }
 .seatName {
   display: block; max-width: 96%; margin-top: 10%; padding: 1px 2px; border-radius: 5px; text-align: center; line-height: 1.1;
   background: rgba(255, 255, 255, 0.85); color: #1f4f16; font-weight: 700; overflow-wrap: normal;
