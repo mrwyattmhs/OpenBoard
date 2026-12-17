@@ -1,8 +1,8 @@
 <!DOCTYPE html>
 <!--
-  Random Student of CometBoard: picks a random student of a class. A student is not picked
-  again until everyone of the class was picked. The classes are those of Random Seats
-  (classes.js), kept by CometBoard.
+  Random Student of CometBoard: picks a random student of a class, shown with the photo of the
+  student when there is one. A student is not picked again until everyone of the class was
+  picked. The classes and photos are those of Random Seats (classes.js), kept by CometBoard.
 
   It is opened by the raised hand of the toolbar (src/custom/UBStudentPicker), which calls
   pickOnOpen() each time, and can also be placed on a page from the library.
@@ -48,6 +48,8 @@
   #student.message { font-size: 16px; font-weight: 400; color: var(--muted); }
   #student.error { font-size: 16px; font-weight: 400; color: var(--error); }
   #student.picked { animation: pop 0.35s ease-out; }
+  #student.withPhoto { flex-direction: column; gap: 4px; font-size: 28px; min-height: 0; }
+  #student .photo { flex: 1 1 auto; min-height: 0; max-height: 220px; max-width: 80%; object-fit: contain; border-radius: 10px; }
   @keyframes pop { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 
   #left { font-size: 13px; color: var(--muted); flex: 1; }
@@ -72,13 +74,25 @@ const REMAINING_KEY = "remaining.";
 
 function $(id) { return document.getElementById(id); }
 
-function show(text, kind = "") {
+// a message, or the student picked with the photo when there is one
+function show(text, kind = "", photo = "") {
   const student = $("student");
-  student.textContent = text;
+  student.textContent = "";
+  if (photo) {
+    const image = document.createElement("img");
+    image.className = "photo";
+    image.src = photo;
+    image.alt = "";
+    student.appendChild(image);
+  }
+  const name = document.createElement("div");
+  name.textContent = text;
+  student.appendChild(name);
+
   // removing the class first restarts the animation of a new pick
   student.className = "";
   void student.offsetWidth;
-  student.className = kind;
+  student.className = kind + (photo ? " withPhoto" : "");
 }
 
 function randomIndex(below) {
@@ -152,7 +166,8 @@ async function pick() {
     const left = await remaining(className, names);
     const student = left.splice(randomIndex(left.length), 1)[0];
     await setRemaining(className, left);
-    show(ClassLists.shortNames(names).get(student), "picked");
+    const photo = await ClassLists.photo(className, student);
+    show(ClassLists.shortNames(names).get(student), "picked", photo);
     await showLeft(className, names);
   } catch (error) {
     show("The sheet of this class could not be read. Open it once in Random Seats.", "error");
