@@ -39,7 +39,7 @@ class UBStudentPicker : public QWidget
     Q_OBJECT
 
 public:
-    /** Adds the button to the toolbar, right after the given action. */
+    /** Adds the button to the toolbar, after the given action and the line which follows it. */
     static void addToToolbar(QToolBar* toolbar, QAction* afterAction);
 
 private:
