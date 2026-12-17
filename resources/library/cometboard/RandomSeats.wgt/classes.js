@@ -8,7 +8,8 @@
  * The classes are kept by CometBoard in its data directory (src/custom/UBClassStore), reached
  * through the web channel as window.channel.cometboard: the web engine refuses browser storage
  * to applications running from local files. Outside CometBoard, e.g. in a browser for tests,
- * the browser storage is used instead.
+ * the browser storage is used instead. The photos of the students are kept by CometBoard too,
+ * one small file each.
  *
  * Every application is copied into the documents it is placed in, so each one carries its own
  * copy of this file: RandomSeats.wgt/classes.js and RandomStudent.wgt/classes.js are identical.
@@ -161,6 +162,91 @@ const ClassLists = (() => {
     return new Map(names.map((name, i) => [name, label(parts[i], letters[i])]));
   }
 
+  // --- photos of the students ------------------------------------------------
+
+  const PHOTO_SIZE = 240;      // pixels, the largest side of a photo
+  const photos = new Map();    // photos already read, by class and student
+
+  const photoKey = (className, name) => `${className}\n${name}`;
+
+  // the photo of a student of a class as a data URL, or an empty text
+  async function photo(className, name) {
+    const key = photoKey(className, name);
+    if (photos.has(key)) return photos.get(key);
+
+    const cometboard = await store();
+    let data = "";
+    if (cometboard) {
+      data = await new Promise(resolve => cometboard.photo(className, name, resolve));
+    } else {
+      try { data = localStorage.getItem("cometboard.photo." + key) || ""; } catch (error) { data = ""; }
+    }
+
+    photos.set(key, data);
+    return data;
+  }
+
+  // saves the photo (from photoFrom), or removes it for an empty text
+  async function setPhoto(className, name, data) {
+    const key = photoKey(className, name);
+    const cometboard = await store();
+    let saved = false;
+
+    if (cometboard) {
+      saved = await new Promise(resolve => cometboard.setPhoto(className, name, data, resolve));
+    } else {
+      try {
+        if (data) localStorage.setItem("cometboard.photo." + key, data);
+        else localStorage.removeItem("cometboard.photo." + key);
+        saved = true;
+      } catch (error) {
+        saved = false;
+      }
+    }
+
+    if (saved) photos.set(key, data);
+    return saved;
+  }
+
+  function readFile(file) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = () => reject(reader.error);
+      reader.readAsDataURL(file);
+    });
+  }
+
+  // a picture (a data URL or a file) as a photo: a JPEG of at most PHOTO_SIZE pixels
+  async function photoFrom(source) {
+    const url = typeof source === "string" ? source : await readFile(source);
+    const image = await new Promise((resolve, reject) => {
+      const picture = new Image();
+      picture.onload = () => resolve(picture);
+      picture.onerror = () => reject(new Error("not a picture"));
+      picture.src = url;
+    });
+
+    const scale = Math.min(1, PHOTO_SIZE / Math.max(image.naturalWidth, image.naturalHeight));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+    const context = canvas.getContext("2d");
+    context.fillStyle = "#fff";
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  }
+
+  // the picture copied to the clipboard as a photo, or an empty text; read by CometBoard,
+  // since the board may keep Ctrl+V for itself
+  async function clipboardPhoto() {
+    const cometboard = await store();
+    if (!cometboard) return "";
+    const data = await new Promise(resolve => cometboard.clipboardPicture(resolve));
+    return data ? photoFrom(data) : "";
+  }
+
   // --- Google Sheets ---------------------------------------------------------
 
   function isSheetLink(link) {
@@ -240,6 +326,7 @@ const ClassLists = (() => {
 
   return {
     all, find, save, remove, move, lastClass, setLastClass, readJson, writeJson,
+    photo, setPhoto, photoFrom, clipboardPhoto,
     namesFromText, shortNames, isSheetLink, readSheet, hasHeader, guessNameColumn, namesInColumn, loadNames,
   };
 })();
