@@ -5,9 +5,10 @@
  * number and its box on the picture (left, top, width, height as fractions of the picture).
  * The names of a shuffle go into the boxes of the same numbers.
  *
- * The default chart is the classroom of the teacher, drawn from its seats. The charts added by
- * the teacher keep their picture inside the saved chart, and are kept with the classes
- * (classes.js).
+ * CometBoard has two charts of the classroom of the teacher, Tables and Rows, drawn from their
+ * seats. The teacher adds charts in the chart builder, kept as their seats only and drawn the
+ * same way, or from a picture of the room, kept inside the saved chart. The charts are kept
+ * with the classes (classes.js).
  */
 "use strict";
 
@@ -17,8 +18,8 @@ const SeatingChart = (() => {
   const LARGEST_PICTURE = 1400;      // pixels, wider pictures are made smaller before saving
   const DETECTION_WIDTH = 900;       // pixels, the picture is searched at this size
 
-  // the seats of the classroom: groups of desks of 4, and one of 6
-  const DEFAULT_SEATS = [
+  // the seats of the classroom in tables: groups of desks of 4, and one of 6
+  const TABLES_SEATS = [
     { n: 1, x: 0.0220, y: 0.0667, w: 0.0806, h: 0.1222 },
     { n: 2, x: 0.1062, y: 0.0667, w: 0.0879, h: 0.1222 },
     { n: 3, x: 0.0220, y: 0.1926, w: 0.0806, h: 0.1333 },
@@ -51,17 +52,58 @@ const SeatingChart = (() => {
     { n: 30, x: 0.8987, y: 0.5130, w: 0.0879, h: 0.1333 },
   ];
 
-  // A picture drawn from seats: thin lines around each seat, thick lines around each group of
-  // desks (seats touching each other), and the number of each seat in its corner.
-  function drawnPicture(seats, width, height) {
+  // the seats of the classroom in rows of single desks
+  const ROWS_SEATS = [
+    { n: 1, x: 0.0430, y: 0.0599, w: 0.0937, h: 0.1231 },
+    { n: 2, x: 0.0456, y: 0.1980, w: 0.0949, h: 0.1248 },
+    { n: 3, x: 0.1430, y: 0.0599, w: 0.0949, h: 0.1248 },
+    { n: 4, x: 0.1468, y: 0.1997, w: 0.0937, h: 0.1248 },
+    { n: 5, x: 0.0456, y: 0.3411, w: 0.0937, h: 0.1248 },
+    { n: 6, x: 0.1456, y: 0.3428, w: 0.0949, h: 0.1231 },
+    { n: 7, x: 0.0468, y: 0.4875, w: 0.0949, h: 0.1231 },
+    { n: 8, x: 0.1481, y: 0.4875, w: 0.0937, h: 0.1248 },
+    { n: 9, x: 0.2519, y: 0.0616, w: 0.0937, h: 0.1248 },
+    { n: 10, x: 0.3582, y: 0.0632, w: 0.0949, h: 0.1231 },
+    { n: 11, x: 0.2544, y: 0.2013, w: 0.0949, h: 0.1231 },
+    { n: 12, x: 0.3620, y: 0.2013, w: 0.0937, h: 0.1248 },
+    { n: 13, x: 0.2544, y: 0.3428, w: 0.0937, h: 0.1248 },
+    { n: 14, x: 0.2557, y: 0.4892, w: 0.0949, h: 0.1231 },
+    { n: 15, x: 0.3608, y: 0.3444, w: 0.0949, h: 0.1231 },
+    { n: 16, x: 0.3633, y: 0.4892, w: 0.0937, h: 0.1248 },
+    { n: 17, x: 0.2557, y: 0.6223, w: 0.0937, h: 0.1231 },
+    { n: 18, x: 0.2544, y: 0.7621, w: 0.0937, h: 0.1248 },
+    { n: 19, x: 0.3633, y: 0.6240, w: 0.0937, h: 0.1248 },
+    { n: 20, x: 0.3633, y: 0.7654, w: 0.0949, h: 0.1231 },
+    { n: 21, x: 0.4646, y: 0.0632, w: 0.0937, h: 0.1248 },
+    { n: 22, x: 0.4671, y: 0.2030, w: 0.0949, h: 0.1231 },
+    { n: 23, x: 0.5709, y: 0.0649, w: 0.0949, h: 0.1231 },
+    { n: 24, x: 0.5747, y: 0.2030, w: 0.0937, h: 0.1248 },
+    { n: 25, x: 0.4671, y: 0.3444, w: 0.0937, h: 0.1248 },
+    { n: 26, x: 0.5747, y: 0.3461, w: 0.0937, h: 0.1231 },
+    { n: 27, x: 0.4696, y: 0.4908, w: 0.0937, h: 0.1231 },
+    { n: 28, x: 0.5759, y: 0.4908, w: 0.0937, h: 0.1248 },
+    { n: 29, x: 0.7823, y: 0.2097, w: 0.0937, h: 0.1248 },
+    { n: 30, x: 0.8848, y: 0.2097, w: 0.0937, h: 0.1248 },
+    { n: 31, x: 0.7797, y: 0.3444, w: 0.0937, h: 0.1231 },
+    { n: 32, x: 0.8835, y: 0.3461, w: 0.0937, h: 0.1248 },
+  ];
+
+  // the size of the drawing of a chart from its seats, unless the chart gives its own
+  const DRAWING_WIDTH = 800;
+  const DRAWING_HEIGHT = 600;
+
+  // A picture drawn from seats: thin lines around each seat, the number of each seat in its
+  // corner, and with `tables`, thick lines around each group of desks (seats touching each other).
+  function drawnPicture(seats, width, height, tables) {
     const boxes = seats.map(seat => ({
       n: seat.n, x: seat.x * width, y: seat.y * height, w: seat.w * width, h: seat.h * height,
     }));
 
     const groups = [];
     for (const box of boxes) {
-      const touches = group => box.x <= group.x + group.w + 8 && group.x <= box.x + box.w + 8
-                            && box.y <= group.y + group.h + 8 && group.y <= box.y + box.h + 8;
+      const gapX = 0.006 * width, gapY = 0.006 * height;
+      const touches = group => box.x <= group.x + group.w + gapX && group.x <= box.x + box.w + gapX
+                            && box.y <= group.y + group.h + gapY && group.y <= box.y + box.h + gapY;
       const group = groups.find(touches);
       if (group) {
         const right = Math.max(group.x + group.w, box.x + box.w);
@@ -86,24 +128,32 @@ const SeatingChart = (() => {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" ` +
       `viewBox="0 0 ${width} ${height}"><rect width="${width}" height="${height}" fill="#fff"/>` +
       boxes.map(box => rectangle(box, 2, 1)).join("") +
-      groups.map(group => rectangle(group, 4, 2)).join("") +
+      (tables ? groups.map(group => rectangle(group, 4, 2)).join("") : "") +
       boxes.map(number).join("") + "</svg>";
 
     return "data:image/svg+xml;charset=utf-8," + encodeURIComponent(svg);
   }
 
-  const DEFAULT_CHART = {
-    name: "Classroom",
-    builtIn: true,
-    image: drawnPicture(DEFAULT_SEATS, 819, 540),
-    seats: DEFAULT_SEATS,
-  };
-
   // --- charts ----------------------------------------------------------------
 
+  // A chart: { name, seats } and either `image`, its picture, or `width` and `height`, the size
+  // of its drawing, and `tables`, whether touching seats are drawn as tables.
   function isChart(chart) {
-    return chart && chart.name && chart.image && Array.isArray(chart.seats);
+    return Boolean(chart && chart.name && Array.isArray(chart.seats) && (chart.image || chart.seats.length));
   }
+
+  // a chart without picture gets the drawing of its seats, and can be changed in the builder
+  function withPicture(chart) {
+    if (chart.image) return chart;
+    const width = chart.width || DRAWING_WIDTH, height = chart.height || DRAWING_HEIGHT;
+    return { ...chart, width, height, built: true, image: drawnPicture(chart.seats, width, height, chart.tables !== false) };
+  }
+
+  const BUILT_IN = [
+    withPicture({ name: "Tables", builtIn: true, width: 819, height: 540, tables: true, seats: TABLES_SEATS }),
+    withPicture({ name: "Rows", builtIn: true, width: 790, height: 601, tables: false, seats: ROWS_SEATS }),
+  ];
+  const DEFAULT_CHART = BUILT_IN[0];
 
   async function savedCharts() {
     const charts = await ClassLists.readJson(CHARTS_KEY, []);
@@ -111,7 +161,11 @@ const SeatingChart = (() => {
   }
 
   async function all() {
-    return [DEFAULT_CHART, ...(await savedCharts())];
+    return [...BUILT_IN, ...(await savedCharts()).map(withPicture)];
+  }
+
+  function isBuiltInName(name) {
+    return BUILT_IN.some(chart => chart.name === name);
   }
 
   async function find(name) {
@@ -262,5 +316,8 @@ const SeatingChart = (() => {
     return boxes;
   }
 
-  return { DEFAULT_CHART, all, find, save, remove, chosen, setChosen, loadImage, pictureFromFile, findBoxes };
+  return {
+    DEFAULT_CHART, DRAWING_WIDTH, DRAWING_HEIGHT, all, find, save, remove, chosen, setChosen, isBuiltInName,
+    loadImage, pictureFromFile, findBoxes,
+  };
 })();
