@@ -44,9 +44,16 @@ void UBStudentPicker::addToToolbar(QToolBar* toolbar, QAction* afterAction)
     auto* action = new QAction(QIcon(UBLibraryApplication::iconPath(sPickerFolder)), tr("Student"), toolbar);
     action->setToolTip(tr("Pick a random student"));
 
+    // after the line which closes the group of the eraser, so that the student is a group of its own
     const QList<QAction*> actions = toolbar->actions();
-    const int afterIndex = actions.indexOf(afterAction);
-    toolbar->insertAction(actions.value(afterIndex + 1, nullptr), action);
+    int index = actions.indexOf(afterAction) + 1;
+
+    while (index < actions.size() && actions.at(index)->isSeparator())
+    {
+        ++index;
+    }
+
+    toolbar->insertAction(actions.value(index, nullptr), action);
 
     // created when first used, once the web profile of the applications exists
     UBStudentPicker* picker = nullptr;
