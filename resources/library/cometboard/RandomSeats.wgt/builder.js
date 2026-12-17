@@ -3,8 +3,8 @@
  * them where they are in the room. A seat dragged near another lines up with it; seats side by
  * side are drawn as a table. The chart is saved as its seats (chart.js).
  *
- * It uses the page of Random Seats (index.html): $, placeAt, fitRatio, round, showTab,
- * showCharts and chooseChart.
+ * It uses the page of Random Seats: $, placeAt, fitRatio, round, showTab, showCharts and
+ * chooseChart.
  */
 "use strict";
 
@@ -262,4 +262,17 @@ async function saveBuilt() {
   showTab("chartTab");
   await showCharts(name);
   await chooseChart();
+}
+
+function setUpBuilder() {
+  $("builderStart").addEventListener("change", onBuilderStart);
+  $("addSeat").addEventListener("click", addSeat);
+  $("removeSeat").addEventListener("click", removeSeat);
+  $("seatSize").addEventListener("input", resizeSeats);
+  $("saveBuilt").addEventListener("click", saveBuilt);
+  $("builderStage").addEventListener("pointermove", moveDrag);
+  $("builderStage").addEventListener("pointerup", endDrag);
+  $("builderStage").addEventListener("pointercancel", endDrag);
+  $("builderStage").addEventListener("pointerdown", onBuilderBackground);
+  new ResizeObserver(layoutBuilder).observe($("builderArea"));
 }
