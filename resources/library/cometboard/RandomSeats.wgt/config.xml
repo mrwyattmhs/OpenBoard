@@ -5,6 +5,6 @@
         width="820"
         height="600">
     <name>Random Seats</name>
-    <description>Random seat numbers or groups from a class list in Google Sheets</description>
+    <description>Random seat numbers, groups and seating charts for a class</description>
     <content src="index.html"/>
 </widget>

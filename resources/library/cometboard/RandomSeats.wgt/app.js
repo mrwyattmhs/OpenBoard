@@ -72,17 +72,9 @@ async function chosenClass() {
   return ClassLists.find($("classChoice").value);
 }
 
-// the names of a class, read from its sheet when it has one and they are not known yet
-async function namesOfClass(entry) {
-  if (!entry) return [];
-  if (entry.names && entry.names.length) return entry.names;
-  if (!entry.link) return [];
-
-  try {
-    return await ClassLists.loadNames(entry);
-  } catch (error) {
-    return [];
-  }
+// the names of the students of a class
+function namesOfClass(entry) {
+  return entry && entry.names ? entry.names : [];
 }
 
 // --- what this page remembers ----------------------------------------------
@@ -152,12 +144,16 @@ async function start() {
   setUpPhotos();
 
   await showClasses();
+  await useChosenClass();
 
   if (!(await pageReady())) return;
 
   // the class and the chart this page was showing; the seating itself is the one of the class
   const page = await readFromPage("showing", null);
-  if (page && page.className) selectClass(page.className);
+  if (page && page.className) {
+    selectClass(page.className);
+    await useChosenClass();
+  }
   if (page && page.chart) await showCharts(page.chart);
 
   await restoreResult();
