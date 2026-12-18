@@ -26,9 +26,9 @@ async function openPhotos() {
     return;
   }
 
-  const names = await namesOfClass(entry);
+  const names = namesOfClass(entry);
   if (!names.length) {
-    setStatus(`Load the names of ${entry.name} first.`, true);
+    setStatus(`${entry.name} has no names yet. Add them with Classes…`, true);
     return;
   }
 

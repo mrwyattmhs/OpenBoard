@@ -32,9 +32,7 @@
   <section id="seatsTab" class="tabPage active">
   <div class="bar">
     <select id="classChoice" aria-label="Class"></select>
-    <button id="loadNames">Load names</button>
     <button id="openPhotos" title="The photos of the students, shown on the seating chart">Photos…</button>
-    <select id="columnChoice" aria-label="Names column" hidden></select>
     <span class="spacer"></span>
     <button id="toChart" disabled title="Seat the class on the chart with these seat numbers">Place on chart</button>
     <button id="openSettings">Classes…</button>
@@ -51,7 +49,7 @@
   </div>
 
   <div id="status"></div>
-  <div id="result" class="seats"><div class="empty">Choose a class and press Load names.</div></div>
+  <div id="result" class="seats"><div class="empty">Choose a class and press Shuffle.</div></div>
   </section>
 
   <section id="chartTab" class="tabPage">
@@ -122,15 +120,14 @@
     <h3 id="formTitle">Add a class</h3>
     <div class="form">
       <label for="className">Name</label><input id="className" placeholder="Period 4">
-      <label for="classLink">Sheet link</label><input id="classLink" placeholder="Optional: https://docs.google.com/spreadsheets/d/e/…/pub?gid=…&amp;output=csv">
-      <label for="classNames">Names</label><textarea id="classNames" placeholder="Or type or paste the names, one student per line"></textarea>
+      <label for="classNames">Names</label><textarea id="classNames" placeholder="Type or paste the names, one student per line"></textarea>
     </div>
     <div id="formStatus"></div>
     <button id="saveClass" class="primary">Save class</button>
     <button id="clearForm">Clear</button>
-    <p>Give a class either a sheet link or its names. For a sheet, in Google Sheets: <b>File → Share →
-       Publish to web</b>, choose the tab of the class and <b>Comma-separated values (.csv)</b>, press
-       Publish and copy the link. Anyone who has the link can read that tab, so publish only the names.</p>
+    <p>Type or paste the names of the class, one student per line. The classes, their photos and
+       their seating stay on this computer, in the <b>cometboard</b> folder of the CometBoard data
+       folder. Random Seats makes no connection of its own.</p>
   </div>
 
 </body>
