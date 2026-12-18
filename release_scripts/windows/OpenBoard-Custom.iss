@@ -6,7 +6,7 @@
 #define ThirdParty GetEnv('THIRD_PARTY_ROOT')
 ; The version of CometBoard, raised by 0.1 with each release, with custom/RELEASE_NOTES.md.
 ; APP_VERSION, the OpenBoard version and build number, stays in the details of the program.
-#define CometBoardVersion "1.3"
+#define CometBoardVersion "1.4"
 #define AppVer GetEnv('APP_VERSION')
 
 [Setup]

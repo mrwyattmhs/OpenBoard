@@ -1,8 +1,10 @@
 """A smaller library: the CometBoard applications, and the ruler, compass and protractor tools.
 
 The Applications category shows the applications of CometBoard (resources/library/cometboard:
-Timer and Random Seats) instead of those shipped with OpenBoard, which are not installed
-(see the Windows build). There is no Interactivities or Web search category any more.
+Timer, Random Seats, Random Student and the Trig and Geometry folders) instead of those
+shipped with OpenBoard, which are not installed (see the Windows build). A folder of that
+directory becomes a folder of the category. There is no Interactivities or Web search
+category any more.
 Documents which already contain other tools or widgets still open with them: only the
 library stops offering them.
 """
