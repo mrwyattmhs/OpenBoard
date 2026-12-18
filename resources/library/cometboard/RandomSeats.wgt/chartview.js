@@ -107,7 +107,7 @@ async function seatTheClass(reshuffle = false) {
     return;
   }
 
-  const names = await namesOfClass(entry);
+  const names = namesOfClass(entry);
 
   if (!names.length) {
     seating = null;
