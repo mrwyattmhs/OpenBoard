@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!--
+  Wave Builder of CometBoard: the point is dragged round a small unit circle and the sine,
+  cosine or tangent curve is drawn from it, so that the curve comes out of the circle rather
+  than being a shape to remember.
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Wave Builder</title>
+<link rel="stylesheet" href="style.css">
+<script src="trig.js"></script>
+<script src="wave.js" defer></script>
+</head>
+<body>
+  <div class="bar">
+    <div class="pair">
+      <button id="asSin" class="on">sin θ</button>
+      <button id="asCos">cos θ</button>
+      <button id="asTan">tan θ</button>
+    </div>
+    <span class="spacer"></span>
+    <div class="pair">
+      <button id="asDegrees" class="on">Degrees</button>
+      <button id="asRadians">Radians</button>
+    </div>
+    <button id="play" title="Draw the curve on its own">▶ Play</button>
+    <button id="clear">Clear</button>
+  </div>
+  <div id="stage"><svg id="board" viewBox="0 0 800 330" preserveAspectRatio="xMidYMid meet"></svg></div>
+</body>
+</html>

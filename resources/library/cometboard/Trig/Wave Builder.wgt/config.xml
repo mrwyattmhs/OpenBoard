@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets"
+        id="https://github.com/mrwyattmhs/OpenBoard/widgets/wave-builder"
+        version="1.0"
+        width="860"
+        height="420">
+    <name>Wave Builder</name>
+    <description>Drag the point round the unit circle and watch the sine, cosine or tangent curve draw itself</description>
+    <content src="index.html"/>
+</widget>
