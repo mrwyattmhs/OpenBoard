@@ -1,9 +1,9 @@
 /*
  * Classes... of Random Seats: the classes and their names (the rosters).
  *
- * A class has either the link of a Google Sheet published as CSV, or names typed or pasted
- * here. The order of the list is the order of the class dropdowns, here and in Random Student.
- * The classes themselves are kept by CometBoard (classes.js).
+ * A class is a name and the names of its students, typed or pasted here. The order of the
+ * list is the order of the class dropdowns, here and in Random Student. The classes are kept
+ * by CometBoard on this computer (classes.js).
  */
 "use strict";
 
@@ -47,9 +47,7 @@ async function showClasses(selected) {
     name.textContent = entry.name;
     const source = document.createElement("span");
     source.className = "source";
-    const count = entry.names ? `${entry.names.length} names` : "not loaded yet";
-    source.textContent = entry.link ? `Google Sheet (${count})` : `${count}, typed`;
-    source.title = entry.link || "";
+    source.textContent = `${(entry.names || []).length} names`;
     const edit = document.createElement("button");
     edit.textContent = "Edit";
     edit.addEventListener("click", () => editClass(entry));
@@ -84,54 +82,38 @@ function moveButton(text, title, className, step, disabled) {
 function editClass(entry) {
   $("formTitle").textContent = `Edit ${entry.name}`;
   $("className").value = entry.name;
-  $("classLink").value = entry.link || "";
-  $("classNames").value = entry.link ? "" : (entry.names || []).join("\n");
+  $("classNames").value = (entry.names || []).join("\n");
   setFormStatus("");
 }
 
 function clearForm() {
   $("formTitle").textContent = "Add a class";
   $("className").value = "";
-  $("classLink").value = "";
   $("classNames").value = "";
   setFormStatus("");
 }
 
 async function saveClass() {
   const name = $("className").value.trim();
-  const link = $("classLink").value.trim();
   const names = ClassLists.namesFromText($("classNames").value);
 
   if (!name) {
     setFormStatus("Give the class a name.", true);
     return;
   }
-  if (link && !ClassLists.isSheetLink(link)) {
-    setFormStatus("The link should be the link of a Google Sheet (https://docs.google.com/spreadsheets/…).", true);
-    return;
-  }
-  if (!link && names.length === 0) {
-    setFormStatus("Paste the link of the sheet, or type the names.", true);
+  if (names.length === 0) {
+    setFormStatus("Type or paste the names of the class, one student per line.", true);
     return;
   }
 
-  const previous = await ClassLists.find(name);
-  const entry = link ? { name, link } : { name, names };
-  // keep the names read from the same sheet, so that the class works before it is loaded again
-  if (link && previous && previous.link === link) {
-    entry.names = previous.names;
-    entry.column = previous.column;
-  }
-
-  if (!(await ClassLists.save(entry))) {
+  if (!(await ClassLists.save({ name, names }))) {
     setFormStatus("The class could not be saved. Check that the CometBoard folder can be written.", true);
     return;
   }
 
   await showClasses(name);
   clearForm();
-  setFormStatus(`${name} saved.`);
-  setStatus(`${name} saved. Press Load names.`);
+  setFormStatus(`${name} saved, ${names.length} students.`);
 }
 
 function setUpRosters() {

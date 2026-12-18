@@ -3,12 +3,12 @@
  *
  * A shuffle gives every student of the class a seat number (1 to the size of the class) or
  * puts the class in random groups of 2, 3 or 4. The result is kept with the page, and seat
- * numbers can be placed on the seating chart (chartview.js).
+ * numbers can be placed on the seating chart (chartview.js). The names come from the class
+ * itself (classes.js); nothing is loaded from anywhere.
  */
 "use strict";
 
-let rows = [];           // rows of the loaded sheet, when the class has a link
-let students = [];       // names of the loaded class
+let students = [];       // names of the class chosen
 let lastResult = null;   // { mode, className, items } shown and kept with the page
 
 function setStatus(text, isError = false) {
@@ -16,89 +16,30 @@ function setStatus(text, isError = false) {
   $("status").className = isError ? "error" : "";
 }
 
+// the class chosen is the one shuffled: its names are the ones used from now on
+async function useChosenClass() {
+  const entry = await chosenClass();
+  useNames(namesOfClass(entry));
+  if (!entry) setStatus("No class yet. Add your classes with Classes…");
+}
+
 function selectClass(name) {
   const choice = $("classChoice");
   if ([...choice.options].some(option => option.value === name)) choice.value = name;
 }
 
-// --- loading the names -----------------------------------------------------
+// --- the class shown -------------------------------------------------------
 
 function useNames(names) {
   students = names;
   $("shuffle").disabled = students.length === 0;
-  setStatus(`${students.length} students loaded.`);
-}
-
-function listColumns(entry) {
-  const choice = $("columnChoice");
-  choice.innerHTML = "";
-  const width = rows.length ? Math.max(...rows.map(r => r.length)) : 0;
-  const header = ClassLists.hasHeader(rows);
-
-  for (let i = 0; i < width; i++) {
-    const option = document.createElement("option");
-    option.value = i;
-    option.textContent = header && rows[0][i] ? rows[0][i] : `Column ${String.fromCharCode(65 + i)}`;
-    choice.appendChild(option);
-  }
-
-  choice.value = Number.isInteger(entry.column) ? entry.column : ClassLists.guessNameColumn(rows);
-  choice.hidden = width < 2;
-}
-
-async function onColumnChosen() {
-  const entry = await chosenClass();
-  if (!entry) return;
-  entry.column = Number($("columnChoice").value);
-  entry.names = ClassLists.namesInColumn(rows, entry.column);
-  await ClassLists.save(entry);
-  useNames(entry.names);
-}
-
-async function loadNames() {
-  const entry = await chosenClass();
-  if (!entry) {
-    setStatus("Add a class first with Classes…", true);
-    return;
-  }
-
-  await ClassLists.setLastClass(entry.name);
-  $("columnChoice").hidden = true;
-
-  if (!entry.link) {
-    useNames(entry.names || []);
-    return;
-  }
-
-  setStatus(`Loading ${entry.name}…`);
-  $("loadNames").disabled = true;
-
-  try {
-    rows = await ClassLists.readSheet(entry.link);
-    if (!Number.isInteger(entry.column)) entry.column = ClassLists.guessNameColumn(rows);
-    listColumns(entry);
-    entry.names = ClassLists.namesInColumn(rows, entry.column);
-    await ClassLists.save(entry);
-    useNames(entry.names);
-  } catch (error) {
-    if (entry.names && entry.names.length) {
-      useNames(entry.names);
-      setStatus(`The sheet could not be read, the names saved last time are used (${entry.names.length}).`, true);
-    } else {
-      setStatus("The sheet could not be read. Check that the tab is published as CSV and that " +
-                "the computer is online, or type the names in Classes…", true);
-    }
-  } finally {
-    $("loadNames").disabled = false;
-  }
+  setStatus(students.length ? `${students.length} students.` : "This class has no names yet. Add them with Classes…");
 }
 
 // the class chosen changed: its names and its seating are the ones shown from now on
 async function onClassChosen() {
   const entry = await chosenClass();
   students = [];
-  rows = [];
-  $("columnChoice").hidden = true;
   $("shuffle").disabled = true;
   lastResult = null;
   showResult();
@@ -106,7 +47,7 @@ async function onClassChosen() {
 
   if (!entry) return;
   await ClassLists.setLastClass(entry.name);
-  useNames(await namesOfClass(entry));
+  useNames(namesOfClass(entry));
   if ($("chartTab").classList.contains("active")) await openChartTab();
 }
 
@@ -161,7 +102,7 @@ function showResult() {
 
   if (!lastResult) {
     result.className = "seats";
-    result.innerHTML = '<div class="empty">Choose a class and press Load names.</div>';
+    result.innerHTML = '<div class="empty">Choose a class and press Shuffle.</div>';
     return;
   }
 
@@ -242,8 +183,6 @@ async function restoreResult() {
 
 function setUpSeats() {
   $("classChoice").addEventListener("change", onClassChosen);
-  $("loadNames").addEventListener("click", loadNames);
-  $("columnChoice").addEventListener("change", onColumnChosen);
   $("shuffle").addEventListener("click", shuffle);
   $("sortByName").addEventListener("change", showResult);
   $("toChart").addEventListener("click", seatFromResult);
