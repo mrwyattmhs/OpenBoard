@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets"
+        id="https://github.com/mrwyattmhs/OpenBoard/widgets/unit-circle"
+        version="1.0"
+        width="560"
+        height="620">
+    <name>Unit Circle</name>
+    <description>The unit circle with the reference triangle and its exact side lengths</description>
+    <content src="index.html"/>
+</widget>

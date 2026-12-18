@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!--
+  Unit Circle of CometBoard: the terminal point snaps to the angles of the unit circle, and
+  the reference triangle is drawn with its side lengths blank until they are clicked.
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Unit Circle</title>
+<link rel="stylesheet" href="style.css">
+<script src="trig.js"></script>
+<script src="circle.js" defer></script>
+</head>
+<body>
+  <div class="bar">
+    <div class="pair">
+      <button id="asDegrees" class="on">Degrees</button>
+      <button id="asRadians">Radians</button>
+    </div>
+    <span class="spacer"></span>
+    <button id="showLabels" class="on" title="The angle written beside every mark">Angles</button>
+    <button id="revealAll">Reveal all</button>
+    <button id="blankAll">Blank all</button>
+  </div>
+  <div id="stage"><svg id="board" viewBox="-170 -158 340 396" preserveAspectRatio="xMidYMid meet"></svg></div>
+</body>
+</html>
