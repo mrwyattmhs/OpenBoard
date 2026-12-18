@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<!--
+  Triangle Explorer of CometBoard: the three vertices are dragged and everything about the
+  triangle follows — its angles, its sides, its area, what kind of triangle it is, and the
+  four centres with the Euler line through three of them.
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Triangle Explorer</title>
+<link rel="stylesheet" href="style.css">
+<script src="geom.js"></script>
+<script src="triangle.js" defer></script>
+</head>
+<body>
+  <div class="bar">
+    <span class="what">Show</span>
+    <button id="centroid">Centroid</button>
+    <button id="circumcentre">Circumcentre</button>
+    <button id="incentre">Incentre</button>
+    <button id="orthocentre">Orthocentre</button>
+    <button id="euler">Euler line</button>
+    <span class="spacer"></span>
+    <button id="snap" class="on" title="Vertices stay on the corners of the grid">Snap</button>
+    <button id="grid" class="on">Grid</button>
+    <button id="reset">Reset</button>
+  </div>
+  <div id="middle">
+    <div id="stage"><svg id="board" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div id="panel"></div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,94 @@
+/* Geometry applications of CometBoard */
+:root {
+  --text: #2b2b2b;
+  --muted: #6b6b6b;
+  --panel: #f4f8f1;
+  --border: #9fbf92;
+  --accent: #3f8f2f;
+  --ink: #1f4f16;
+  --image: #b3261e;
+  --imageInk: #7c1a14;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%;
+  font-family: "ABeeZee", Verdana, serif;
+  color: var(--text);
+}
+body {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  display: flex; flex-direction: column;
+  padding: 8px 10px; gap: 6px;
+}
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 32px; }
+.bar .spacer { flex: 1; }
+.bar .what { font-size: 13px; color: var(--muted); }
+button {
+  font: inherit; border: none; border-radius: 7px; padding: 5px 11px;
+  background: #dfe9da; color: var(--text); cursor: pointer;
+}
+button.on { background: var(--accent); color: #fff; font-weight: 600; }
+.pair { display: flex; background: #dfe9da; border-radius: 8px; padding: 2px; gap: 2px; }
+.pair button { background: transparent; padding: 4px 13px; }
+.pair button.on { background: var(--accent); }
+.step { display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--border); border-radius: 8px; padding: 2px 6px; }
+.step b { min-width: 2.6em; text-align: center; font-size: 15px; }
+.step button { padding: 2px 9px; background: #eef3ea; }
+
+#middle { flex: 1; min-height: 0; display: flex; gap: 10px; }
+#stage { flex: 1; min-width: 0; }
+svg { display: block; width: 100%; height: 100%; touch-action: none; }
+
+#panel {
+  width: 290px; background: #fff; border-radius: 10px; padding: 10px 12px;
+  display: flex; flex-direction: column; gap: 6px; overflow: auto;
+}
+#panel h3 { margin: 4px 0 2px; font-size: 14px; color: var(--muted); font-weight: 400; }
+.rule { font-size: 19px; font-weight: 700; color: var(--ink); }
+.row { display: flex; align-items: center; gap: 6px; font-size: 17px; }
+.row .from { font-weight: 700; color: var(--ink); min-width: 6.4em; }
+.row .to { font-weight: 700; color: var(--imageInk); }
+.blank {
+  border: 2px dashed var(--border); background: #fdfefd; color: var(--accent);
+  font-weight: 700; border-radius: 6px; padding: 2px 12px; cursor: pointer;
+}
+.blank:hover { background: #eaf3e6; }
+
+.grid { stroke: #dfe8da; stroke-width: 1; }
+.axis { stroke: #8a9a85; stroke-width: 2; }
+.gridNumber { fill: var(--muted); }
+.shape { fill: rgba(63, 143, 47, 0.16); stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; }
+.shapeImage { fill: rgba(179, 38, 30, 0.14); stroke: var(--image); stroke-width: 3; stroke-linejoin: round; stroke-dasharray: 9 5; }
+.vertex { fill: var(--accent); stroke: #fff; stroke-width: 2.5; cursor: grab; }
+.vertexImage { fill: var(--image); stroke: #fff; stroke-width: 2.5; }
+.name { fill: var(--ink); }
+.nameImage { fill: var(--imageInk); }
+.centre { fill: #e9a200; stroke: #fff; stroke-width: 2.5; cursor: grab; }
+.mirror { stroke: #e9a200; stroke-width: 3; stroke-dasharray: 10 6; }
+.joiner { stroke: #c7b9a2; stroke-width: 1.6; stroke-dasharray: 5 5; }
+
+/* the triangle */
+.tri { fill: rgba(63, 143, 47, 0.13); stroke: var(--accent); stroke-width: 3; stroke-linejoin: round; }
+.angleArc { fill: rgba(63, 143, 47, 0.18); stroke: var(--accent); stroke-width: 2; }
+.rightMark { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.angleSize { fill: var(--ink); }
+.sideSize { fill: var(--ink); }
+.centreDot { stroke: #fff; stroke-width: 2.5; }
+.centreName { font-weight: 700; }
+.ring { fill: none; stroke-width: 2; stroke-dasharray: 7 5; }
+.eulerLine { stroke: #7a5bd6; stroke-width: 2.5; stroke-dasharray: 10 6; }
+.kind { font-size: 19px; font-weight: 700; color: var(--ink); }
+.flat { font-size: 15px; color: var(--image); }
+.fact { display: flex; justify-content: space-between; gap: 10px; font-size: 16px; }
+.fact span:first-child { color: var(--muted); }
+.fact span:last-child { font-weight: 700; color: var(--ink); }
+.key { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.key i { width: 13px; height: 13px; border-radius: 50%; display: inline-block; }
+
+/* labels stay readable over the grid and the shapes */
+.name, .nameImage, .angleSize, .sideSize, .centreName, .gridNumber {
+  paint-order: stroke; stroke: #fff; stroke-width: 4px; stroke-linejoin: round;
+}
