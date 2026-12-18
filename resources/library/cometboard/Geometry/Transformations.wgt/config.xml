@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets"
+        id="https://github.com/mrwyattmhs/OpenBoard/widgets/transformations"
+        version="1.0"
+        width="980"
+        height="660">
+    <name>Transformations</name>
+    <description>Translate, reflect, rotate and dilate a shape on the grid, with the rule it follows</description>
+    <content src="index.html"/>
+</widget>

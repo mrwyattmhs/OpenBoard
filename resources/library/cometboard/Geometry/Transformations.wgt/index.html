@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<!--
+  Transformations of CometBoard: a shape on the grid, moved, reflected, turned or resized,
+  with the rule which takes every point to its image left blank until it is clicked.
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Transformations</title>
+<link rel="stylesheet" href="style.css">
+<script src="geom.js"></script>
+<script src="transform.js" defer></script>
+</head>
+<body>
+  <div class="bar">
+    <div class="pair">
+      <button id="asTranslate" class="on">Translate</button>
+      <button id="asReflect">Reflect</button>
+      <button id="asRotate">Rotate</button>
+      <button id="asDilate">Dilate</button>
+    </div>
+    <span class="spacer"></span>
+    <div class="pair">
+      <button id="asTriangle" class="on">Triangle</button>
+      <button id="asQuad">Quadrilateral</button>
+    </div>
+    <button id="snap" class="on" title="Vertices stay on the corners of the grid">Snap</button>
+    <button id="revealAll">Reveal all</button>
+    <button id="blankAll">Blank all</button>
+  </div>
+  <div class="bar" id="settings"></div>
+  <div id="middle">
+    <div id="stage"><svg id="board" preserveAspectRatio="xMidYMid meet"></svg></div>
+    <div id="panel"></div>
+  </div>
+</body>
+</html>
