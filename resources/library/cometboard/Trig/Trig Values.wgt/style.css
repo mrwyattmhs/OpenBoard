@@ -1,0 +1,60 @@
+/* Trig Values of CometBoard (index.html) */
+:root {
+  --text: #2b2b2b;
+  --muted: #6b6b6b;
+  --panel: #f4f8f1;
+  --border: #9fbf92;
+  --accent: #3f8f2f;
+  --ink: #1f4f16;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%;
+  font-family: "ABeeZee", Verdana, serif;
+  color: var(--text);
+}
+body {
+  background: var(--panel);
+  border: 2px solid var(--border);
+  border-radius: 14px;
+  display: flex; flex-direction: column;
+  padding: 8px 10px; gap: 8px;
+}
+
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.bar .spacer { flex: 1; }
+.hint { font-size: 13px; color: var(--muted); }
+button {
+  font: inherit; border: none; border-radius: 7px; padding: 5px 11px;
+  background: #dfe9da; color: var(--text); cursor: pointer;
+}
+button.on { background: var(--accent); color: #fff; font-weight: 600; }
+.pair { display: flex; background: #dfe9da; border-radius: 8px; padding: 2px; gap: 2px; }
+.pair button { background: transparent; padding: 4px 13px; }
+.pair button.on { background: var(--accent); }
+
+/* the two halves of the circle, side by side */
+#tables { flex: 1; min-height: 0; display: flex; gap: 10px; }
+.half { flex: 1; display: grid; grid-template-columns: 1.15fr 1fr 1fr 1fr; align-content: stretch; gap: 3px; }
+
+.cell {
+  background: #fff; border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.05em; min-width: 0;
+}
+.head {
+  background: var(--border); color: #fff; font-weight: 700; cursor: pointer;
+  font-size: 1.05em;
+}
+.head:hover { background: var(--accent); }
+.angle { background: #e4eede; color: var(--ink); font-weight: 700; cursor: pointer; }
+.angle:hover { background: #d2e3ca; }
+.value { color: var(--ink); font-weight: 700; }
+.blank { color: var(--accent); cursor: pointer; border: 2px dashed var(--border); background: #fdfefd; }
+.blank:hover { background: #eaf3e6; }
+
+/* a fraction written as one */
+.frac { display: inline-flex; flex-direction: column; align-items: center; line-height: 1.04; vertical-align: middle; }
+.frac .over { border-bottom: 0.09em solid currentColor; padding: 0 0.2em 0.04em; }
+.frac .under { padding: 0.04em 0.2em 0; }
+.neg { display: inline-flex; align-items: center; gap: 0.08em; }

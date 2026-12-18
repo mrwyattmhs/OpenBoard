@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<!--
+  Trig Values of CometBoard: the table of the unit circle with every value blank until it is
+  clicked, for a warm up or for calling a student up to the board.
+-->
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Trig Values</title>
+<link rel="stylesheet" href="style.css">
+<script src="trig.js"></script>
+<script src="table.js" defer></script>
+</head>
+<body>
+  <div class="bar">
+    <div class="pair">
+      <button id="asDegrees" class="on">Degrees</button>
+      <button id="asRadians">Radians</button>
+    </div>
+    <span class="hint">Click a value to show it, an angle for its whole row, a heading for the column.</span>
+    <span class="spacer"></span>
+    <button id="revealAll">Reveal all</button>
+    <button id="blankAll">Blank all</button>
+  </div>
+  <div id="tables"></div>
+</body>
+</html>

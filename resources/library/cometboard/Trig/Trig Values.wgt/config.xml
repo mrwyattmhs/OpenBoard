@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<widget xmlns="http://www.w3.org/ns/widgets"
+        id="https://github.com/mrwyattmhs/OpenBoard/widgets/trig-values"
+        version="1.0"
+        width="900"
+        height="560">
+    <name>Trig Values</name>
+    <description>The exact values of the unit circle, blank until they are clicked</description>
+    <content src="index.html"/>
+</widget>
